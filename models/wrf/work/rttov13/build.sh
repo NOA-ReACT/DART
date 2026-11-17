@@ -60,6 +60,14 @@ git -C "$DART" status --short > "$logs/provenance/source-status-before.txt"
 sha256sum "$RTTOV_BUILD"/lib/librttov13_*.a > "$logs/provenance/rttov-libraries.sha256"
 source "$DART/build_templates/buildfunctions.sh"
 MODEL=wrf LOCATION=threed_sphere EXCLUDE=experiments
+# Match the native WRF recipe's program exclusions: these are executable
+# entry points, not modules to link into filter and the other programs.
+model_serial_programs=(WRF_DART_utilities/add_pert_where_high_refl
+ WRF_DART_utilities/advance_cymdh WRF_DART_utilities/convertdate
+ WRF_DART_utilities/ensemble_init WRF_BC/pert_wrf_bc
+ WRF_DART_utilities/replace_wrf_fields select WRF_BC/update_wrf_bc
+ WRF_DART_utilities/wrf_dart_obs_preprocess WRF_DART_utilities/extract
+ WRF_DART_utilities/grid_refl_obs)
 mkdir "$root/build/preprocess"
 cd "$root/build/preprocess"
 python3 - "$recipe_dir/preprocess.nml" "$DART" <<'PY'
