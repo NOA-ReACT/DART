@@ -81,7 +81,7 @@ PY
 make -j "$jobs"
 ./preprocess
 cp preprocess "$root/bin/"
-for spec in mpi:filter mpi:perfect_model_obs mpi:model_mod_check nompi:create_obs_sequence nompi:obs_sequence_tool nompi:obs_seq_to_netcdf nompi:convert_from_wrf_ensembly; do
+for spec in mpi:filter mpi:perfect_model_obs mpi:model_mod_check nompi:create_obs_sequence nompi:obs_sequence_tool nompi:obs_seq_to_netcdf nompi:convert_from_wrf_ensembly nompi:seviri_obs_errors; do
  mode=${spec%%:*} prog=${spec#*:}
  mkdir "$root/build/$prog"
  cd "$root/build/$prog"
@@ -95,6 +95,9 @@ for spec in mpi:filter mpi:perfect_model_obs mpi:model_mod_check nompi:create_ob
  if [[ $prog == convert_from_wrf_ensembly ]]; then
    sources+=("$DART/observations/obs_converters/utilities/obs_utilities_mod.f90")
    program="$DART/observations/obs_converters/wrf_ensembly/convert_from_wrf_ensembly.f90"
+ fi
+ if [[ $prog == seviri_obs_errors ]]; then
+   program="$DART/observations/obs_converters/seviri_wv/seviri_obs_errors.f90"
  fi
  mpi_args=(); [[ $mode != mpi ]] || mpi_args=(-w)
  "$DART/build_templates/mkmf" -a "$DART" -t "$root/mkmf.template" -c "$version_def" "${mpi_args[@]}" -p "$prog" "${sources[@]}" "$program"
