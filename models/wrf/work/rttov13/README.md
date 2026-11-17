@@ -43,3 +43,47 @@ QC for channels 5 and 6. All-sky checks additionally require the separately
 distributed MSG-3 cloud optical-property coefficients. Runtime namelists belong
 to the experiment and must not be confused with this build's `preprocess.nml`.
 Keep textual results in build logs and delete temporary test files afterwards.
+
+## Validation on 17 November 2026
+
+Build source commit: `34e3e0b994db` (`wrf-rttov13-ifx-v1`). All seven listed
+executables built; runtime-library checks passed. Synthetic MSG-3 channel 5/6
+observations at two interior columns were evaluated with `perfect_model_obs`
+against the 3 September 2023 12 UTC WRF outputs at both 9 km and 3 km.
+Clear-sky and cloud-scattering runs produced 16 finite BT values with DART QC 0.
+At the selected cloudy 9 km column, all-sky minus clear-sky BT was about -7.60 K
+for WV6.2 and -25.74 K for WV7.3. This is a forward-operator smoke test, not
+independent radiance verification, ensemble assimilation or cycling validation.
+
+**Production compatibility issue:** these WRF outputs use `USE_THETA_M=1`,
+where THM stores moist potential temperature. This DART WRF model interface
+explicitly requires `USE_THETA_M=0`. To isolate and test the RTTOV path, only
+private `/tmp` copies were normalized: THM was replaced with WRF's diagnostic
+dry potential-temperature perturbation T, and USE_THETA_M set to 0. Original
+WRF output and experiment configuration were not modified. This is a real
+temperature conversion, not an attribute-only bypass. It is NOT yet a
+production adapter: restarting moist-theta WRF also requires correct inverse
+conversion after assimilation, using the analyzed water vapour. Resolve this
+with a tested boundary adapter or native moist-theta support before cycling.
+Do not simply disable the DART guard or relabel unconverted moist THM.
+
+The test state included U, V, W, PH, THM, MU, QVAPOR, PSFC, T2, TSK, QCLOUD,
+QICE and CLDFRA. RTTOV used grid-box cloud water/ice, supplied cloud fraction,
+parameterized liquid/ice particle sizes, no aerosols or solar contribution, and
+synthetic fixed viewing geometry. These are test choices, not calibrated
+experiment settings. Both sky modes used the same column state and geometry.
+
+The RTTOV 13 CSV reader skips a header row. Include one when making a reduced
+sensor database; the test row below it was
+`MSG_3_SEVIRI,12,3,21,ir,rtcoef_msg_3_seviri.dat`.
+Optical-depth coefficients came from the matching RTTOV 13.2 distribution.
+Cloud coefficients are separately retained at
+`~/datasets/rttov/13.2/cldaer_visir/sccldcoef_msg_3_seviri.dat`, with source URL
+and SHA-256 in `provenance.json`. No SEVIRI observations were downloaded.
+
+Results, runtime namelist snapshots, scheduler logs and
+`wrf-validation-summary.json` are under
+`~/software/log/DART/34e3e0b994db/wrf-rttov13-ifx-v1/`.
+Large input copies, synthetic observation sequences, temporary generator and
+test drivers were removed. Build attempts before the validated commit retain
+their original failure logs; none is an alternative validated build.
