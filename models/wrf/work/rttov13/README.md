@@ -118,3 +118,8 @@ setting WRF dynamics use_theta_m=0 before real.exe and starting from freshly
 generated initial conditions. This intentionally changes the prognostic
 temperature formulation from the no-DA reference. Do not reuse moist-theta
 restart/input files or relabel them without conversion.
+
+The recipe also builds `seviri_obs_errors`, a serial native observation-sequence
+inspection and variance-only patch utility. ENSEMBLY uses it with
+`perfect_model_obs` truth diagnostics for prior-dependent WV errors; see
+`observations/obs_converters/seviri_wv/INTERFACE.md`.
