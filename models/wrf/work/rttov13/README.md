@@ -26,7 +26,8 @@ archive checksums. Executable library resolution and source cleanliness are
 checked. Use a fresh build name after failure or configuration changes.
 
 Programs: `preprocess`, `filter`, `perfect_model_obs`, `model_mod_check`,
-`create_obs_sequence`, `obs_sequence_tool`, `obs_seq_to_netcdf`.
+`create_obs_sequence`, `obs_sequence_tool`, `obs_seq_to_netcdf`, and
+`convert_from_wrf_ensembly`.
 MPI-capable programs and serial utilities use separate object/module directories.
 
 The preprocessor keeps the original WRF observation definitions and includes
@@ -87,3 +88,33 @@ Results, runtime namelist snapshots, scheduler logs and
 Large input copies, synthetic observation sequences, temporary generator and
 test drivers were removed. Build attempts before the validated commit retain
 their original failure logs; none is an alternative validated build.
+
+## Native SEVIRI conversion
+
+Build `d6a14bf260fa/wrf-rttov13-seviri-v1` adds the extended ENSEMBLY CSV
+converter. AEOLUS definitions are included after the RTTOV types to preserve
+existing type IDs. The converter reads a growing CSV array rather than
+truncating at 10000 observations; malformed input and incomplete viewing
+metadata fail explicitly. SEVIRI pressure is in Pa, BT in K, and input error
+is standard deviation in K; create_3d_obs stores its variance. MSG-3 and MSG-4
+WV channels use RTTOV metadata through set_visir_metadata.
+
+ENSEMBLY supplies isolated conversion namelists and sensor tables. This avoids
+writing runtime files into the source checkout or shared bin directory. The
+converter does not require WRF fields or coefficient files merely to serialize
+observations; actual RTTOV forward runs still require both.
+
+Synthetic validation selected 12 of 48 native observations with ENSEMBLY's
+existing 2-by-2 thinning, checked MSG-3 WV6.2 / MSG-4 WV7.3 geometry and time,
+and verified sigma 6/7 K became variance 36/49 K squared. obs_sequence_tool
+read/write preserved all semantic fields (internal metadata keys can renumber).
+A 10001-row export verified that the former truncation is removed. Results are
+recorded in log/DART/d6a14bf260fa/wrf-rttov13-seviri-v1/seviri-conversion-validation.txt
+under the user's software directory. Temporary tests were removed; real native
+file validation is deferred until data is available.
+
+The new DA configuration can avoid the temperature adapter by explicitly
+setting WRF dynamics use_theta_m=0 before real.exe and starting from freshly
+generated initial conditions. This intentionally changes the prognostic
+temperature formulation from the no-DA reference. Do not reuse moist-theta
+restart/input files or relabel them without conversion.
