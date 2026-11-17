@@ -26,7 +26,8 @@ program convert_universal_csv
 !     created May. 2025 Thanasis Georgiou, National Observatory of Athens
 !
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-  use types_mod, only : r8
+  use types_mod, only : r8, MISSING_R8
+  use, intrinsic :: ieee_arithmetic, only : ieee_is_finite
   use utilities_mod, only : initialize_utilities, register_module, finalize_utilities, &
     open_file, close_file, error_handler, E_ERR, E_MSG
   use time_manager_mod, only : time_type, set_calendar_type, set_date, &
@@ -75,9 +76,9 @@ program convert_universal_csv
 
   !! Local variables
   ! CSV parsing
-  integer, parameter :: max_records = 10000
   integer :: num_records ! How many records were read
-  type(csv_line) :: observations(max_records), r
+  type(csv_line), allocatable :: observations(:)
+  type(csv_line) :: r
 
   ! I/O Paths & unit numbers
   character(len=255) :: csv_input_path = ""
@@ -156,7 +157,10 @@ program convert_universal_csv
   ! Initialise the observation sequence in memory
   num_copies = 1 ! One data value
   num_qc = 1 ! One QC value
-  max_obs = 100000 ! Max 100000 obs
+  ! Read all rows before allocating the observation sequence. Native swaths
+  ! must not be silently truncated at the old 10000-record limit.
+  call read_csv_file(csv_input_path, observations, num_records)
+  max_obs = max(1, num_records)
 
   call static_init_obs_sequence()
   call init_obs(obs, num_copies, num_qc)
@@ -167,13 +171,17 @@ program convert_universal_csv
   call set_qc_meta_data(obs_seq, 1, 'Data QC')
 
   ! Read the CSV file
-  call read_csv_file(csv_input_path, observations, num_records, max_records)
 
   ! Loop over all CSV lines, creating observations
   obsloop: do i = 1, num_records
     r = observations(i)
+    if (.not. ieee_is_finite(r%obs_value) .or. .not. ieee_is_finite(r%obs_error) &
+        .or. r%obs_error <= 0._r8) error stop 'Invalid observation value/error'
 
     call map_observation_type(trim(r%obs_type), obs_type_id, vert_loc_kind)
+    if (index(r%obs_type, '_SEVIRI_TB') > 0) then
+      if (.not. ieee_is_finite(r%vert) .or. r%vert <= 0._r8) error stop 'Invalid SEVIRI pressure in Pa'
+    endif
 
     ! Some observations need metadata, now it's the time to handle this
     call handle_obs_metadata(obs_type_id, trim(r%obs_meta), obs_key)
@@ -418,13 +426,13 @@ contains
 
   ! Reads a CSV file line by line and populates the data_array with the parsed
   ! observations. The number of records read is returned in num_records.
-  ! The maximum number of records to read is specified by max_records.
+  ! Storage grows as needed; malformed records abort rather than being skipped.
   ! If filename is empty, reads from stdin instead.
-  subroutine read_csv_file(filename, data_array, num_records, max_records)
+  subroutine read_csv_file(filename, data_array, num_records)
     character(len=*), intent(in) :: filename
-    type(csv_line), intent(out) :: data_array(:)
+    type(csv_line), allocatable, intent(out) :: data_array(:)
+    type(csv_line), allocatable :: enlarged(:)
     integer, intent(out) :: num_records
-    integer, intent(in) :: max_records
 
     integer :: unit_num, ios, line_num
     character(len=max_line_length) :: line
@@ -432,6 +440,7 @@ contains
     logical :: is_valid, use_stdin
 
     num_records = 0
+    allocate(data_array(10000))
     line_num = 0
     use_stdin = (len_trim(filename) == 0)
 
@@ -445,15 +454,16 @@ contains
       open(newunit=unit_num, file=filename, status='old', action='read', iostat=ios)
       if (ios /= 0) then
         write(*,*) 'Error: Cannot open file: ', trim(filename)
-        return
+        error stop 'Cannot open CSV input'
       endif
       write(*,*) 'Reading from file: ', trim(filename)
     endif
 
     ! Read file/stdin line by line
-    do while (ios == 0 .and. num_records < max_records)
+    do while (ios == 0)
       read(unit_num, '(A)', iostat=ios) line
-      if (ios /= 0) exit
+      if (ios > 0) error stop 'CSV input read error'
+      if (ios < 0) exit
 
       line_num = line_num + 1
 
@@ -470,10 +480,16 @@ contains
       call parse_csv_line(line, temp_data, is_valid)
 
       if (is_valid) then
+        if (num_records == size(data_array)) then
+          allocate(enlarged(2*size(data_array)))
+          enlarged(:num_records) = data_array
+          call move_alloc(enlarged, data_array)
+        endif
         num_records = num_records + 1
         data_array(num_records) = temp_data
       else
-        write(*,*) 'Warning: Skipping invalid line ', line_num, ': ', trim(line)
+        write(*,*) 'Invalid CSV line ', line_num, ': ', trim(line)
+        error stop 'Malformed CSV input'
       endif
 
     enddo
@@ -489,7 +505,7 @@ contains
   ! Maps the string representation of observation types from the CSV file to the
   ! corresponding DART obs_type and vertical type.
   subroutine map_observation_type(string_obs_type, dart_obs_type, dart_vert_type)
-    use location_mod, only : VERTISUNDEF, VERTISHEIGHT
+    use location_mod, only : VERTISUNDEF, VERTISHEIGHT, VERTISPRESSURE
     use obs_kind_mod
     implicit none
 
@@ -498,12 +514,18 @@ contains
 
     ! The column optical depths (GOCART_AOD_355nm, GOCART_DOD_FINE_532nm, ...) come in
     ! one type per species, size mode and wavelength, so they are looked up by name
+    if (index(string_obs_type, 'MSG_') == 1 .and. index(string_obs_type, '_SEVIRI_TB') > 0) then
+      dart_obs_type = get_index_for_type_of_obs(trim(string_obs_type))
+      if (dart_obs_type < 1) error stop 'SEVIRI BT type missing from DART build'
+      dart_vert_type = VERTISPRESSURE
+      return
+    endif
     if (index(string_obs_type, 'GOCART_') == 1) then
       dart_obs_type = get_index_for_type_of_obs(trim(string_obs_type))
       dart_vert_type = VERTISUNDEF
       if (dart_obs_type < 0) then
         write(*,*) 'Unknown observation type: ', string_obs_type
-        stop
+        error stop 'Unknown observation type'
       endif
       return
     endif
@@ -526,7 +548,7 @@ contains
       dart_obs_type = -1 ! Error value
       dart_vert_type = VERTISUNDEF
       write(*,*) 'Unknown observation type: ', string_obs_type
-      stop
+      error stop 'Unknown observation type'
     end select
   end subroutine map_observation_type
 
@@ -538,8 +560,9 @@ contains
   ! The obs_key is returned as -1 if no metadata was set, or the actual
   ! observation key if metadata was set.
   subroutine handle_obs_metadata(obs_type_id, obs_meta_str, obs_key)
-    use obs_kind_mod, only : AEOLUS_L2B_HLOS
+    use obs_kind_mod, only : AEOLUS_L2B_HLOS, get_name_for_type_of_obs
     use obs_def_aeolus_hlos_mod, only: set_aeolus_metadata
+    use obs_def_rttov_mod, only : set_visir_metadata
     implicit none
 
     integer, intent(in) :: obs_type_id
@@ -555,8 +578,38 @@ contains
     character(len=100) :: azimuth_str
     logical :: azimuth_found
     real(r8) :: azimuth
+    real(r8) :: sat_az, sat_ze
+    integer :: sat_id, channel
+    character(len=100) :: entry
+    logical :: found
+    character(len=32) :: type_name
 
     call parse_metadata_string(trim(obs_meta_str), meta_pairs, num_meta_pairs)
+
+    type_name = get_name_for_type_of_obs(obs_type_id)
+    if (index(type_name, 'MSG_') == 1 .and. index(type_name, '_SEVIRI_TB') > 0) then
+      call required_metadata(meta_pairs, num_meta_pairs, 'platform_id', entry)
+      if (trim(entry) /= '12') error stop 'SEVIRI platform_id must be 12'
+      call required_metadata(meta_pairs, num_meta_pairs, 'sensor_id', entry)
+      if (trim(entry) /= '21') error stop 'SEVIRI sensor_id must be 21'
+      call required_metadata(meta_pairs, num_meta_pairs, 'sat_id', entry)
+      read(entry, *) sat_id
+      if (sat_id /= 3 .and. sat_id /= 4) error stop 'Unsupported SEVIRI spacecraft'
+      if ((sat_id == 3 .and. trim(type_name) /= 'MSG_3_SEVIRI_TB') .or. &
+          (sat_id == 4 .and. trim(type_name) /= 'MSG_4_SEVIRI_TB')) error stop 'SEVIRI type/spacecraft mismatch'
+      call required_metadata(meta_pairs, num_meta_pairs, 'channel', entry)
+      read(entry, *) channel
+      if (channel /= 5 .and. channel /= 6) error stop 'Only WV channels 5 and 6 are supported'
+      call required_metadata(meta_pairs, num_meta_pairs, 'sat_az', entry)
+      read(entry, *) sat_az
+      call required_metadata(meta_pairs, num_meta_pairs, 'sat_ze', entry)
+      read(entry, *) sat_ze
+      if (.not. ieee_is_finite(sat_az) .or. .not. ieee_is_finite(sat_ze)) error stop 'Non-finite viewing angles'
+      if (sat_az < 0._r8 .or. sat_az >= 360._r8 .or. sat_ze < 0._r8 .or. sat_ze >= 90._r8) &
+        error stop 'Invalid viewing angles in degrees'
+      call set_visir_metadata(obs_key,sat_az,sat_ze,MISSING_R8,MISSING_R8,12,sat_id,21,channel,MISSING_R8)
+      return
+    endif
 
     if (obs_type_id == AEOLUS_L2B_HLOS) then
       ! Search for azimuth in metadata
@@ -578,6 +631,19 @@ contains
     ! If we reach here, no metadata was set
     obs_key = -1
   end subroutine handle_obs_metadata
+
+  subroutine required_metadata(pairs, count, name, entry)
+    character(len=*), intent(in) :: name
+    character(len=*), intent(out) :: entry
+    type(metadata_pair), intent(in) :: pairs(:)
+    integer, intent(in) :: count
+    logical :: found
+    call get_metadata_value(pairs, count, name, entry, found)
+    if (.not. found) then
+      write(*,*) 'Missing required SEVIRI metadata: ', name
+      error stop 'Incomplete RTTOV metadata'
+    endif
+  end subroutine required_metadata
 
   subroutine parse_metadata_string(meta_str, metadata, num_metadata)
     character(len=*), intent(in) :: meta_str

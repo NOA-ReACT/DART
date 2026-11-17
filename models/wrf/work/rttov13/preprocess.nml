@@ -24,5 +24,6 @@
  'observations/forward_operators/obs_def_gts_mod.f90',
  'observations/forward_operators/obs_def_GOCART_AOD_mod.f90',
  'observations/forward_operators/obs_def_atm_lidar_def_mod.f90',
- 'observations/forward_operators/obs_def_rttov13_mod.f90'
+ 'observations/forward_operators/obs_def_rttov13_mod.f90',
+ 'observations/forward_operators/obs_def_aeolus_hlos_def_mod.f90'
 /

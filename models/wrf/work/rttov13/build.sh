@@ -81,7 +81,7 @@ PY
 make -j "$jobs"
 ./preprocess
 cp preprocess "$root/bin/"
-for spec in mpi:filter mpi:perfect_model_obs mpi:model_mod_check nompi:create_obs_sequence nompi:obs_sequence_tool nompi:obs_seq_to_netcdf; do
+for spec in mpi:filter mpi:perfect_model_obs mpi:model_mod_check nompi:create_obs_sequence nompi:obs_sequence_tool nompi:obs_seq_to_netcdf nompi:convert_from_wrf_ensembly; do
  mode=${spec%%:*} prog=${spec#*:}
  mkdir "$root/build/$prog"
  cd "$root/build/$prog"
@@ -91,8 +91,13 @@ for spec in mpi:filter mpi:perfect_model_obs mpi:model_mod_check nompi:create_ob
  dartsrc=${dartsrc//"$DART/assimilation_code/modules/observations/obs_kind_mod.f90"/"$root/build/preprocess/obs_kind_mod.f90"}
  read -r -a sources <<< "${dartsrc//$'\n'/ }"
  sources+=("$DART/observations/forward_operators/gocart_optics_mod.f90")
+ program="$DART/assimilation_code/programs/$prog"
+ if [[ $prog == convert_from_wrf_ensembly ]]; then
+   sources+=("$DART/observations/obs_converters/utilities/obs_utilities_mod.f90")
+   program="$DART/observations/obs_converters/wrf_ensembly/convert_from_wrf_ensembly.f90"
+ fi
  mpi_args=(); [[ $mode != mpi ]] || mpi_args=(-w)
- "$DART/build_templates/mkmf" -a "$DART" -t "$root/mkmf.template" -c "$version_def" "${mpi_args[@]}" -p "$prog" "${sources[@]}" "$DART/assimilation_code/programs/$prog"
+ "$DART/build_templates/mkmf" -a "$DART" -t "$root/mkmf.template" -c "$version_def" "${mpi_args[@]}" -p "$prog" "${sources[@]}" "$program"
  make -j "$jobs"
  cp "$prog" "$root/bin/"
  ldd "$root/bin/$prog" > "$logs/$prog.ldd.txt"
