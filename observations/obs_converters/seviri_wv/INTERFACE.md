@@ -53,4 +53,3 @@ The original variance-only `patch` command remains supported. Native setters
 preserve latitude, longitude, observation values, times, QC and RTTOV metadata.
 ENSEMBLY owns crossing interpolation and the minimum-pressure ensemble reduction;
 DART filter retains ownership of vertical covariance localization.
-
