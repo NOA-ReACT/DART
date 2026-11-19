@@ -32,3 +32,25 @@ forward interface and DART's localization algorithms unchanged.
 
 No observation downloads, transmission-based height assignment, calibrated
 polynomial or bias correction are implemented by these utilities.
+# Flow-dependent pressure diagnostics
+
+RTTOV13's optional `obs_def_rttov_nml.seviri_transmission_file` exports
+`metadata_key,sat_id,channel,level,pressure_Pa,gas_transmission,cloud_transmission`
+from the same successful all-sky forward call. It is disabled by default and
+restricted to one-task, one-member SEVIRI WV diagnostics. The levels are the
+RTTOV profile order, top to surface; pressures are converted from hPa to Pa.
+Gas transmission and cloud-only extinction transmission are kept separate.
+This adds no Jacobian or extra RTTOV call and changes no radiance calculation.
+
+`seviri_obs_errors inspect` additionally reports `metadata_key` and `which_vert`.
+The metadata key joins diagnostic calls to input observations, independently of
+call order. Keys are internal to a sequence read; do not use them as persistent
+identifiers across arbitrary sequence rewrites.
+
+`seviri_obs_errors patch-height BASE OUT ROWS` reads rows `index variance pressure_Pa`,
+updates both variance and pressure, and requires an existing pressure coordinate.
+The original variance-only `patch` command remains supported. Native setters
+preserve latitude, longitude, observation values, times, QC and RTTOV metadata.
+ENSEMBLY owns crossing interpolation and the minimum-pressure ensemble reduction;
+DART filter retains ownership of vertical covariance localization.
+

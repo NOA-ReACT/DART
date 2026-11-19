@@ -324,6 +324,7 @@ use  assim_model_mod, only : interpolate
 
 use obs_def_utilities_mod, only : track_status
 use  ensemble_manager_mod, only : ensemble_type
+use mpi_utilities_mod, only : task_count
 use         utilities_mod, only : to_upper
 
 ! This code contains the DART to RTTOV interface. It uses a data structure of
@@ -712,7 +713,13 @@ logical              :: htfrtc_overcast      = .false.  ! calculate overcast rad
 real(r8)             :: wfetc_value          = 100000.0_r8 ! Real wfetc Wind fetch (m) (length of water over which the wind has blown, typical
                                                            ! value 100000m for open ocean). Used if wfetc not provided by model.
 
+! Optional serial perfect_model_obs diagnostics; never enabled in filter.
+character(len=256) :: seviri_transmission_file = ''
+integer :: seviri_transmission_unit = 0
+logical :: seviri_transmission_open = .false.
+
 namelist / obs_def_rttov_nml/ rttov_sensor_db_file,   &
+                              seviri_transmission_file, &
                               first_lvl_is_sfc,       &
                               mw_clear_sky_only,      &
                               interp_mode,            &
@@ -3471,7 +3478,7 @@ integer  :: instrument(3)
 
 integer :: this_istatus(ens_size)
 
-integer  :: i
+integer  :: i, diagnostic_level
 real(r8) :: loc_array(3)
 real(r8) :: loc_lon, loc_lat
 real(r8) :: loc_value(ens_size)
@@ -3951,6 +3958,31 @@ call do_forward_model(ens_size=ens_size,                    &
 
 ! copy the status from this_istatus to istatus, set missing if error
 call track_status(ens_size, this_istatus, val, istatus, return_now)
+
+! Export original RTTOV level-to-space gas and cloud-only extinction terms.
+! Pressure interpolation and ensemble reduction belong to the caller, not DART.
+if (len_trim(seviri_transmission_file) > 0) then
+   if (ens_size /= 1 .or. task_count() /= 1 .or. .not. add_clouds .or. platform_id /= 12 .or. &
+       sensor_id /= 21 .or. (channel /= 5 .and. channel /= 6)) then
+      call error_handler(E_ERR, routine, 'Transmission output requires serial, all-sky SEVIRI WV diagnostics')
+   endif
+   if (any(istatus /= 0)) then
+      call error_handler(E_ERR, routine, 'Cannot export failed RTTOV transmission')
+   endif
+   if (.not. seviri_transmission_open) then
+      open(newunit=seviri_transmission_unit, file=trim(seviri_transmission_file), &
+           status='replace', action='write')
+      write(seviri_transmission_unit,'(a)') &
+           'metadata_key,sat_id,channel,level,pressure_Pa,gas_transmission,cloud_transmission'
+      seviri_transmission_open = .true.
+   endif
+   do diagnostic_level=1,size(sensor%runtime%profiles(1)%p)
+      write(seviri_transmission_unit,'(*(g0,:,","))') key, sat_id, channel, diagnostic_level, &
+           real(sensor%runtime%profiles(1)%p(diagnostic_level),r8)*100.0_r8, &
+           real(sensor%runtime%transmission%tau_levels(diagnostic_level,1),r8), &
+           real(sensor%runtime%transmission%tau_levels_cld(diagnostic_level,1),r8)
+   enddo
+endif
 
 if (debug) then
    print*, 'istatus  = ', istatus 
