@@ -103,9 +103,18 @@ module gocart_optics_mod
    ! Hygroscopicity parameter (kappa-Koehler) of sea salt. Zieger et al. (2017,
    ! doi:10.1038/ncomms15883): sea salt grows less than pure NaCl (kappa 1.28) due to hydrates.
    real(r8) :: kappa  = 1.1_r8
-   ! The growth factor diverges as RH -> 1, so RH is clamped here. This is also the ceiling of
-   ! the growth factor axis of the shipped tables.
-   real(r8) :: max_rh = 0.99_r8
+   ! CLEAR-SKY HUMIDITY CAP. RH is clamped to max_rh before the growth factor is computed.
+   ! This is a representativeness correction, not particle physics: kappa-Koehler growth is
+   ! right for a particle that sits at RH 0.99, but the RH here is the mean of a model grid
+   ! cell (tens of km). A cell that humid is partly cloudy; inside the cloud the sea salt is
+   ! activated into droplets, and passive AOD retrievals only see the cloud-free, drier part.
+   ! Between RH 0.95 and 0.99 the extinction per dry mass almost triples, so the uncapped
+   ! operator overstates clear-sky sea-salt AOD (natl24_ens30, Jul 2024: ~1.4x GRASP coarse
+   ! AOD in dust-free scenes north of 30 N, gone with the cap at 0.95). 0.95 is a convention,
+   ! not a fitted value; it was 0.99 (the ceiling of the growth factor axis of the shipped
+   ! tables) until 2026-11. Must match MAX_RH of the offline python operator
+   ! (extinction_operator.py), or H(x) and the postprocessed AOD disagree.
+   real(r8) :: max_rh = 0.95_r8
    logical  :: debug  = .false.
 
    namelist /gocart_optics_nml/ optical_properties_file, kappa, max_rh, debug
@@ -483,7 +492,8 @@ end function interpolate_on_growth
 !>    es = es_alpha * exp(es_beta * Tc / (Tc + es_gamma))
 !>    g  = (1 + kappa * RH / (1 - RH)) ** (1/3)
 !>
-!> RH is clamped to `max_rh` because g diverges as RH -> 1. Members whose interpolation fails
+!> RH is clamped to `max_rh`, the clear-sky humidity cap (see its declaration: 0.95, a
+!> representativeness correction for partly cloudy grid cells, not a numerical guard). Members whose interpolation fails
 !> come back as MISSING_R8 with a non-zero istatus, in the usual forward operator convention.
 
 subroutine get_expected_growth_factor(state_handle, ens_size, location, growth_factor, istatus)
