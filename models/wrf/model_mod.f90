@@ -723,14 +723,16 @@ WRFDomains : do id=1,num_domains
      
    endif
 
-   ! DART requires that THM is the 'perturbed dry adiabatic potential temperature'
-   ! WRF USE_THETA_M namelist option must be 0
-   if (get_type_ind_from_type_string(id,'THM') >=0 .and. wrf%dom(id)%theta_m /= 0) then
+   ! NOA-ReACT: USE_THETA_M = 1 is supported. THM is then the moist potential temperature and
+   ! is converted to dry theta wherever it is used (model_theta_pert_distrib, and the equation
+   ! of state in model_pressure_t_distrib), which needs QVAPOR in the state.
+   if (get_type_ind_from_type_string(id,'THM') >=0 .and. wrf%dom(id)%theta_m /= 0 .and. &
+       get_type_ind_from_type_string(id,'QVAPOR') < 0) then
 
-      write(errstring,*)'WRF namelist option USE_THETA_M must be 0, where THM = perturbed dry adiabatic potential temperature' 
+      write(errstring,*)'WRF ran with USE_THETA_M = 1: QVAPOR must be in the DART state to convert THM (moist) to dry theta'
       call error_handler(E_ERR,'static_init_model', errstring, source, revision, revdate)
 
-   endif   
+   endif
 
    wrf%dom(id)%type_u      = get_type_ind_from_type_string(id,'U')
    wrf%dom(id)%type_v      = get_type_ind_from_type_string(id,'V')
@@ -1741,10 +1743,10 @@ else
                  ilr = get_dart_vector_index(lr(1), lr(2), uniquek(uk), domain_id(id), wrf%dom(id)%type_t)
                  iur = get_dart_vector_index(ur(1), ur(2), uniquek(uk), domain_id(id), wrf%dom(id)%type_t)
 
-                 x_iul = get_state(iul, state_handle)
-                 x_ill = get_state(ill, state_handle)
-                 x_ilr = get_state(ilr, state_handle)
-                 x_iur = get_state(iur, state_handle)
+                 x_iul = model_theta_pert_distrib(ul(1), ul(2), uniquek(uk), id, state_handle, ens_size)
+                 x_ill = model_theta_pert_distrib(ll(1), ll(2), uniquek(uk), id, state_handle, ens_size)
+                 x_ilr = model_theta_pert_distrib(lr(1), lr(2), uniquek(uk), id, state_handle, ens_size)
+                 x_iur = model_theta_pert_distrib(ur(1), ur(2), uniquek(uk), id, state_handle, ens_size)
 
                  ! In terms of perturbation potential temperature
                  a1 = dym*( dxm*x_ill + dx*x_ilr ) + dy*( dxm*x_iul + dx*x_iur )
@@ -1770,10 +1772,10 @@ else
                  ilr = get_dart_vector_index(lr(1), lr(2), uniquek(uk)+1, domain_id(id), wrf%dom(id)%type_t)
                  iur = get_dart_vector_index(ur(1), ur(2), uniquek(uk)+1, domain_id(id), wrf%dom(id)%type_t)
 
-                 x_ill = get_state(ill, state_handle)
-                 x_iul = get_state(iul, state_handle)
-                 x_iur = get_state(iur, state_handle)
-                 x_ilr = get_state(ilr, state_handle)
+                 x_ill = model_theta_pert_distrib(ll(1), ll(2), uniquek(uk)+1, id, state_handle, ens_size)
+                 x_iul = model_theta_pert_distrib(ul(1), ul(2), uniquek(uk)+1, id, state_handle, ens_size)
+                 x_iur = model_theta_pert_distrib(ur(1), ur(2), uniquek(uk)+1, id, state_handle, ens_size)
+                 x_ilr = model_theta_pert_distrib(lr(1), lr(2), uniquek(uk)+1, id, state_handle, ens_size)
 
                  ! In terms of perturbation potential temperature
                  a1 = dym*( dxm*x_ill + dx*x_ilr ) + dy*( dxm*x_iul + dx*x_iur )
@@ -1844,10 +1846,10 @@ else
                ilr = get_dart_vector_index(lr(1), lr(2), uniquek(uk),  domain_id(id),wrf%dom(id)%type_t)
                iur = get_dart_vector_index(ur(1), ur(2), uniquek(uk),  domain_id(id),wrf%dom(id)%type_t)
 
-               x_ill = get_state(ill, state_handle)
-               x_iul = get_state(iul, state_handle)
-               x_ilr = get_state(ilr, state_handle)
-               x_iur = get_state(iur, state_handle)
+               x_ill = model_theta_pert_distrib(ll(1), ll(2), uniquek(uk), id, state_handle, ens_size)
+               x_iul = model_theta_pert_distrib(ul(1), ul(2), uniquek(uk), id, state_handle, ens_size)
+               x_ilr = model_theta_pert_distrib(lr(1), lr(2), uniquek(uk), id, state_handle, ens_size)
+               x_iur = model_theta_pert_distrib(ur(1), ur(2), uniquek(uk), id, state_handle, ens_size)
 
                do e = 1, ens_size
                   if ( k(e) == uniquek(uk) ) then
@@ -1861,10 +1863,10 @@ else
                ilr = get_dart_vector_index(lr(1), lr(2), uniquek(uk)+1, domain_id(id), wrf%dom(id)%type_t)
                iur = get_dart_vector_index(ur(1), ur(2), uniquek(uk)+1, domain_id(id), wrf%dom(id)%type_t)
 
-               x_ill = get_state(ill, state_handle)
-               x_iul = get_state(iul, state_handle)
-               x_ilr = get_state(ilr, state_handle)
-               x_iur = get_state(iur, state_handle)
+               x_ill = model_theta_pert_distrib(ll(1), ll(2), uniquek(uk)+1, id, state_handle, ens_size)
+               x_iul = model_theta_pert_distrib(ul(1), ul(2), uniquek(uk)+1, id, state_handle, ens_size)
+               x_ilr = model_theta_pert_distrib(lr(1), lr(2), uniquek(uk)+1, id, state_handle, ens_size)
+               x_iur = model_theta_pert_distrib(ur(1), ur(2), uniquek(uk)+1, id, state_handle, ens_size)
 
                do e = 1, ens_size
                   if ( k(e) == uniquek(uk) ) then
@@ -2580,8 +2582,8 @@ else
                       !print*, 'p1d(k2, 1)', p1d(k2, 1)
 
 !                     t1d(k2) = x(wrf%dom(id)%dart_ind(ii1,ii2,k2,wrf%dom(id)%type_t)) + ts0
-                     t1d_ind = get_dart_vector_index(ii1,ii2,k2, domain_id(id),wrf%dom(id)%type_t)
-                     t1d(k2, :) = get_state( t1d_ind, state_handle)
+                     ! dry potential temperature, whatever USE_THETA_M is
+                     t1d(k2, :) = model_theta_pert_distrib(ii1,ii2,k2, id, state_handle, ens_size)
                      t1d(k2, :) = t1d(k2, :) + ts0
                      !print*, 't1d(k2, 1)', t1d(k2, 1)
 
@@ -5124,8 +5126,14 @@ it  = get_dart_vector_index(i,j,k, domain_id(id), wrf%dom(id)%type_t)
 x_iqv = get_state(iqv, state_handle)
 x_it  = get_state(it, state_handle)
 
-qvf1(:) = 1.0_r8 + x_iqv(:) / rd_over_rv
-!print*, 'qvf1 ', qvf1
+! NOA-ReACT: with USE_THETA_M = 1 the state's THM is already the moist potential temperature
+! theta_m = theta * (1 + (Rv/Rd) qv), which is what the equation of state below needs. The
+! moisture factor must not be applied a second time.
+if (wrf%dom(id)%theta_m /= 0) then
+   qvf1(:) = 1.0_r8
+else
+   qvf1(:) = 1.0_r8 + x_iqv(:) / rd_over_rv
+endif
 
 rho(:) = model_rho_t_distrib(i,j,k,id,state_handle, ens_size)
 !print*, 'rho ', rho
@@ -5135,6 +5143,43 @@ model_pressure_t_distrib = ps0 * ( (gas_constant*(ts0+x_it)*qvf1) / &
      (ps0/rho) )**cpovcv
 
 end function model_pressure_t_distrib
+
+!#######################################################
+
+function model_theta_pert_distrib(i,j,k,id,state_handle, ens_size)
+
+! NOA-ReACT: perturbation DRY potential temperature (theta - ts0) on a mass point, whatever
+! WRF's USE_THETA_M was.
+!
+! With USE_THETA_M = 0 the state variable THM is the dry perturbation potential temperature
+! and is returned as is. With USE_THETA_M = 1 (the WRF v4 default) THM is the perturbation
+! of the MOIST potential temperature, theta_m = theta * (1 + (Rv/Rd) qv), and reading it as
+! dry makes the diagnosed temperature too warm by that factor (~9 K in tropical marine
+! air), the relative humidity far too low and, with it, the sea-salt AOD of the GOCART
+! operators several times too small. Everything in this module that needs theta or the
+! sensible temperature goes through here; the state vector itself keeps THM untouched.
+
+integer,             intent(in) :: ens_size
+integer,             intent(in) :: i,j,k,id
+type(ensemble_type), intent(in) :: state_handle
+real(r8) :: model_theta_pert_distrib(ens_size)
+
+real (kind=r8), PARAMETER    :: rd_over_rv = gas_constant / gas_constant_v
+
+integer(i8) :: iqv, it
+real(r8)    :: x_iqv(ens_size)
+
+it  = get_dart_vector_index(i,j,k, domain_id(id), wrf%dom(id)%type_t)
+model_theta_pert_distrib = get_state(it, state_handle)
+
+if (wrf%dom(id)%theta_m == 0) return
+
+iqv   = get_dart_vector_index(i,j,k, domain_id(id), wrf%dom(id)%type_qv)
+x_iqv = max(get_state(iqv, state_handle), 0.0_r8)
+
+model_theta_pert_distrib = (ts0 + model_theta_pert_distrib) / (1.0_r8 + x_iqv / rd_over_rv) - ts0
+
+end function model_theta_pert_distrib
 
 !#######################################################
 
