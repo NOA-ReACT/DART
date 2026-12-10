@@ -75,9 +75,11 @@ program convert_universal_csv
 
   !! Local variables
   ! CSV parsing
-  integer, parameter :: max_records = 10000
+  ! The records array starts at this size and doubles whenever it fills up
+  integer, parameter :: initial_records = 100000
   integer :: num_records ! How many records were read
-  type(csv_line) :: observations(max_records), r
+  type(csv_line), allocatable :: observations(:)
+  type(csv_line) :: r
 
   ! I/O Paths & unit numbers
   character(len=255) :: csv_input_path = ""
@@ -156,7 +158,11 @@ program convert_universal_csv
   ! Initialise the observation sequence in memory
   num_copies = 1 ! One data value
   num_qc = 1 ! One QC value
-  max_obs = 100000 ! Max 100000 obs
+
+  ! Read the CSV file first, so the obs_sequence can be sized to it
+  allocate(observations(initial_records))
+  call read_csv_file(csv_input_path, observations, num_records)
+  max_obs = max(num_records, 1)
 
   call static_init_obs_sequence()
   call init_obs(obs, num_copies, num_qc)
@@ -166,8 +172,6 @@ program convert_universal_csv
   call set_copy_meta_data(obs_seq, 1, 'observation')
   call set_qc_meta_data(obs_seq, 1, 'Data QC')
 
-  ! Read the CSV file
-  call read_csv_file(csv_input_path, observations, num_records, max_records)
 
   ! Loop over all CSV lines, creating observations
   obsloop: do i = 1, num_records
@@ -418,13 +422,13 @@ contains
 
   ! Reads a CSV file line by line and populates the data_array with the parsed
   ! observations. The number of records read is returned in num_records.
-  ! The maximum number of records to read is specified by max_records.
+  ! data_array is grown (doubled) whenever it is full, so every line is read.
   ! If filename is empty, reads from stdin instead.
-  subroutine read_csv_file(filename, data_array, num_records, max_records)
+  subroutine read_csv_file(filename, data_array, num_records)
     character(len=*), intent(in) :: filename
-    type(csv_line), intent(out) :: data_array(:)
+    type(csv_line), allocatable, intent(inout) :: data_array(:)
     integer, intent(out) :: num_records
-    integer, intent(in) :: max_records
+    type(csv_line), allocatable :: grown(:)
 
     integer :: unit_num, ios, line_num
     character(len=max_line_length) :: line
@@ -445,13 +449,13 @@ contains
       open(newunit=unit_num, file=filename, status='old', action='read', iostat=ios)
       if (ios /= 0) then
         write(*,*) 'Error: Cannot open file: ', trim(filename)
-        return
+        error stop 1
       endif
       write(*,*) 'Reading from file: ', trim(filename)
     endif
 
     ! Read file/stdin line by line
-    do while (ios == 0 .and. num_records < max_records)
+    do while (ios == 0)
       read(unit_num, '(A)', iostat=ios) line
       if (ios /= 0) exit
 
@@ -470,6 +474,11 @@ contains
       call parse_csv_line(line, temp_data, is_valid)
 
       if (is_valid) then
+        if (num_records == size(data_array)) then
+          allocate(grown(2 * size(data_array)))
+          grown(1:num_records) = data_array(1:num_records)
+          call move_alloc(grown, data_array)
+        endif
         num_records = num_records + 1
         data_array(num_records) = temp_data
       else
@@ -503,22 +512,25 @@ contains
       dart_vert_type = VERTISUNDEF
       if (dart_obs_type < 0) then
         write(*,*) 'Unknown observation type: ', string_obs_type
-        stop
+        error stop 1
+      endif
+      return
+    endif
+
+    ! The lidar profile types (LIDAR_EXTINCTION_355nm, LIDAR_BACKSCATTER_CROSS_355nm,
+    ! LIDAR_DEPOL_RATIO_532nm, ...) are also one per quantity and wavelength, at a height
+    if (index(string_obs_type, 'LIDAR_') == 1) then
+      dart_obs_type = get_index_for_type_of_obs(trim(string_obs_type))
+      dart_vert_type = VERTISHEIGHT
+      if (dart_obs_type < 0) then
+        write(*,*) 'Unknown observation type: ', string_obs_type
+        error stop 1
       endif
       return
     endif
 
     ! Map the string to the corresponding DART obs_type
     select case (trim(string_obs_type))
-     case ('LIDAR_EXTINCTION_355nm')
-      dart_obs_type = LIDAR_EXTINCTION_355nm
-      dart_vert_type = VERTISHEIGHT
-     case ('LIDAR_EXTINCTION_532nm')
-      dart_obs_type = LIDAR_EXTINCTION_532nm
-      dart_vert_type = VERTISHEIGHT
-     case ('LIDAR_EXTINCTION_1064nm')
-      dart_obs_type = LIDAR_EXTINCTION_1064nm
-      dart_vert_type = VERTISHEIGHT
      case ('HLOS_WIND')
       dart_obs_type = AEOLUS_L2B_HLOS
       dart_vert_type = VERTISHEIGHT
@@ -526,7 +538,7 @@ contains
       dart_obs_type = -1 ! Error value
       dart_vert_type = VERTISUNDEF
       write(*,*) 'Unknown observation type: ', string_obs_type
-      stop
+      error stop 1
     end select
   end subroutine map_observation_type
 
@@ -564,7 +576,7 @@ contains
 
       if (.not. azimuth_found) then
         write(*,*) 'Error: Missing required metadata "azimuth" for AEOLUS_L2B_HLOS observation'
-        stop
+        error stop 1
       endif
 
       ! Remember to convert the azimuth to real to integer
