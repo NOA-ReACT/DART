@@ -33,6 +33,18 @@ using_mpi_for_*
 check_me.nc
 check_me_interptest.*
 *.orig
+*.bak
+
+# Run outputs
+*_forward_ope_errors[0-9]*
+
+# WRF work directory run outputs and backups
+models/wrf/work/obs_seq.out
+models/wrf/work/obs_seq.final
+models/wrf/work/input_list.txt
+models/wrf/work/output_list.txt
+models/wrf/work/sampling_error_correction_table.nc
+models/wrf/work/filter.pre_*
 
 # sphinx build folder
 _build
@@ -187,6 +199,7 @@ MOD29E1D_to_obs
 hf_to_obs
 arvor_to_obs
 svp_to_obs
+convert_ec_atl_ebd
 
 # Test programs built by developer_tests
 rttov_test
