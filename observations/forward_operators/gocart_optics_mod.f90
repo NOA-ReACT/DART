@@ -21,7 +21,9 @@
 !> do not take up water, and a table without the column at all reproduces the old, purely dry
 !> behaviour. `fine_fraction[1]` is the share of a bin's extinction coming from particles below
 !> the ambient-size cutoff the table was built with, and is only needed for the fine/coarse mode
-!> split.
+!> split. `bsc_eff[meter ** 2 / kilogram / steradian]` (mass backscatter efficiency, per dry
+!> mass) and `depol_ratio[1]` (particle linear depolarization ratio of the bin) are only needed
+!> by the lidar backscatter operators, and must come together.
 
 module gocart_optics_mod
 
@@ -49,7 +51,8 @@ module gocart_optics_mod
    public :: gocart_optics_init, &
       N_GOCART_BINS, GOCART_BIN_QTYS, GOCART_BIN_NAMES, &
       bin_optics_type, get_bin_optics, bin_ext_eff, bin_fine_fraction, &
-      optics_are_hygroscopic, optics_have_fine_fraction, &
+      bin_bsc_eff, bin_depol_ratio, &
+      optics_are_hygroscopic, optics_have_fine_fraction, optics_have_backscatter, &
       get_expected_growth_factor
 
    character(len=*), parameter :: source   = 'gocart_optics_mod.f90'
@@ -71,6 +74,8 @@ module gocart_optics_mod
    character(len=*), parameter :: EXT_EFF_COLUMN       = 'ext_eff[meter ** 2 / kilogram]'
    character(len=*), parameter :: FINE_FRACTION_COLUMN = 'fine_fraction[1]'
    character(len=*), parameter :: GROWTH_FACTOR_COLUMN = 'growth_factor[1]'
+   character(len=*), parameter :: BSC_EFF_COLUMN       = 'bsc_eff[meter ** 2 / kilogram / steradian]'
+   character(len=*), parameter :: DEPOL_COLUMN         = 'depol_ratio[1]'
 
    ! Ratio of the molar masses of water vapour and dry air. Spelled out rather than taken from
    ! `gas_constant / gas_constant_v` so that it matches the python operator digit for digit.
@@ -78,7 +83,8 @@ module gocart_optics_mod
 
    !> The optical properties of one aerosol bin at one wavelength. Humidity-independent species
    !> have a single node; hygroscopic ones carry the table's growth factor axis, in ascending
-   !> order. `fine_fraction` is only allocated when the table has the column.
+   !> order. `fine_fraction` is only allocated when the table has the column, and so are
+   !> `bsc_eff` and `depol_ratio` (which need both of their columns).
    type :: bin_optics_type
       integer :: wavelength = MISSING_I  ! [nm]
       integer :: qty        = MISSING_I  ! DART quantity of the bin
@@ -86,6 +92,8 @@ module gocart_optics_mod
       real(r8), allocatable :: growth_factor(:)  ! [1], ascending
       real(r8), allocatable :: ext_eff(:)        ! [meter ** 2 / kilogram], per dry mass
       real(r8), allocatable :: fine_fraction(:)  ! [1]
+      real(r8), allocatable :: bsc_eff(:)        ! [meter ** 2 / kilogram / steradian], per dry mass
+      real(r8), allocatable :: depol_ratio(:)    ! [1], cross-polar / co-polar backscatter
    end type bin_optics_type
 
    type(bin_optics_type), allocatable :: optics(:)
@@ -94,6 +102,7 @@ module gocart_optics_mod
    logical :: module_initialized = .false.
    logical :: have_growth_factor = .false.
    logical :: have_fine_fraction = .false.
+   logical :: have_backscatter   = .false.
    logical :: warned_about_humidity = .false.
 
    character(len=512) :: string1, string2
@@ -165,7 +174,7 @@ type(csv_file_type) :: cf
 integer  :: nrows, nwaves, nentries, irow, iwave, ibin, ientry, nnodes
 integer,  allocatable :: row_wavelength(:), row_qty(:), wavelengths(:), rows(:), order(:)
 real(r8), allocatable :: row_wavelength_real(:), row_ext_eff(:), row_fine_fraction(:), &
-                         row_growth_factor(:)
+                         row_growth_factor(:), row_bsc_eff(:), row_depol(:)
 character(len=64), allocatable :: row_species(:)
 
 call csv_open(optical_properties_file, cf, forced_delim = ',', context = routine)
@@ -178,6 +187,7 @@ endif
 
 allocate(row_wavelength_real(nrows), row_species(nrows), row_ext_eff(nrows), &
          row_fine_fraction(nrows), row_growth_factor(nrows), &
+         row_bsc_eff(nrows), row_depol(nrows), &
          row_wavelength(nrows), row_qty(nrows))
 
 ! The wavelength is read as a real and rounded: the tables have been written both as '532'
@@ -193,6 +203,15 @@ if (have_fine_fraction) then
    call csv_get_field(cf, FINE_FRACTION_COLUMN, row_fine_fraction, context = routine)
 else
    row_fine_fraction(:) = MISSING_R8
+endif
+
+! The backscatter efficiency and the depolarization ratio are only usable together
+row_bsc_eff(:) = MISSING_R8
+row_depol(:)   = MISSING_R8
+have_backscatter = csv_field_exists(cf, BSC_EFF_COLUMN) .and. csv_field_exists(cf, DEPOL_COLUMN)
+if (have_backscatter) then
+   call csv_get_field(cf, BSC_EFF_COLUMN, row_bsc_eff, context = routine)
+   call csv_get_field(cf, DEPOL_COLUMN,   row_depol,   context = routine)
 endif
 
 row_growth_factor(:) = MISSING_R8
@@ -269,6 +288,19 @@ do iwave = 1, nwaves
          end do
          optics(ientry)%fine_fraction(:) = row_fine_fraction(rows(1:nnodes))
       endif
+      if (have_backscatter) then
+         do irow = 1, nnodes
+            if (row_bsc_eff(rows(irow)) /= MISSING_R8 .and. &
+                row_depol(rows(irow)) /= MISSING_R8) cycle
+            write(string1, *) 'Missing ' // BSC_EFF_COLUMN // ' or ' // DEPOL_COLUMN // &
+                              ' for ' // trim(GOCART_BIN_NAMES(ibin)) // ' at ', &
+                              wavelengths(iwave), ' nm'
+            call error_handler(E_ERR, routine, string1, source, revision, revdate)
+         end do
+         allocate(optics(ientry)%bsc_eff(nnodes), optics(ientry)%depol_ratio(nnodes))
+         optics(ientry)%bsc_eff(:)     = row_bsc_eff(rows(1:nnodes))
+         optics(ientry)%depol_ratio(:) = row_depol(rows(1:nnodes))
+      endif
 
    end do
 end do
@@ -281,9 +313,10 @@ n_optics = nentries
 
 write(string1, '(A,I0,A,I0,A)') 'Read ', nentries, ' optical property entries over ', &
                                 nwaves, ' wavelengths'
-write(string2, '(A,L1,A,L1)') 'from ' // trim(optical_properties_file) // &
+write(string2, '(A,L1,A,L1,A,L1)') 'from ' // trim(optical_properties_file) // &
                               ': hygroscopic = ', have_growth_factor, &
-                              ', fine/coarse split available = ', have_fine_fraction
+                              ', fine/coarse split available = ', have_fine_fraction, &
+                              ', backscatter available = ', have_backscatter
 call error_handler(E_MSG, routine, string1, source, revision, revdate, text2=string2)
 
 if (debug) then
@@ -295,6 +328,7 @@ if (debug) then
    end do
 endif
 
+deallocate(row_bsc_eff, row_depol)
 deallocate(row_wavelength_real, row_species, row_ext_eff, row_fine_fraction, &
            row_growth_factor, row_wavelength, row_qty, wavelengths, rows, order)
 
@@ -373,6 +407,19 @@ available = have_fine_fraction
 end function optics_have_fine_fraction
 
 !----------------------------------------------------------------------
+!> Whether the table carries the backscatter efficiency and the depolarization ratio needed
+!> by the lidar backscatter operators.
+
+function optics_have_backscatter() result(available)
+
+logical :: available
+
+call gocart_optics_init()
+available = have_backscatter
+
+end function optics_have_backscatter
+
+!----------------------------------------------------------------------
 !> The optical properties of one aerosol bin at one wavelength. Resolve this once per bin,
 !> outside of any loop over model levels or ensemble members.
 
@@ -442,6 +489,64 @@ do i = 1, size(growth_factor)
 end do
 
 end subroutine bin_fine_fraction
+
+!----------------------------------------------------------------------
+!> Mass backscatter efficiency [meter ** 2 / kilogram / steradian], per dry mass, at the given
+!> growth factors. This is the particle backscatter: nothing molecular, no attenuation.
+
+subroutine bin_bsc_eff(props, growth_factor, bsc_eff)
+
+type(bin_optics_type), intent(in)  :: props
+real(r8),              intent(in)  :: growth_factor(:)
+real(r8),              intent(out) :: bsc_eff(:)
+
+integer :: i
+
+call require_backscatter(props, 'bin_bsc_eff')
+
+do i = 1, size(growth_factor)
+   bsc_eff(i) = interpolate_on_growth(props%growth_factor, props%bsc_eff, growth_factor(i))
+end do
+
+end subroutine bin_bsc_eff
+
+!----------------------------------------------------------------------
+!> Particle linear depolarization ratio d of the bin (cross-polar over co-polar backscatter)
+!> at the given growth factors. The cross-polar share of the bin's backscatter is d / (1 + d).
+
+subroutine bin_depol_ratio(props, growth_factor, depol_ratio)
+
+type(bin_optics_type), intent(in)  :: props
+real(r8),              intent(in)  :: growth_factor(:)
+real(r8),              intent(out) :: depol_ratio(:)
+
+integer :: i
+
+call require_backscatter(props, 'bin_depol_ratio')
+
+do i = 1, size(growth_factor)
+   depol_ratio(i) = interpolate_on_growth(props%growth_factor, props%depol_ratio, &
+                                          growth_factor(i))
+end do
+
+end subroutine bin_depol_ratio
+
+!----------------------------------------------------------------------
+!> Stops with a clear message when the table has no backscatter columns.
+
+subroutine require_backscatter(props, routine)
+
+type(bin_optics_type), intent(in) :: props
+character(len=*),      intent(in) :: routine
+
+if (allocated(props%bsc_eff) .and. allocated(props%depol_ratio)) return
+
+write(string1, *) 'The lidar backscatter operators need the ' // BSC_EFF_COLUMN // ' and ' // &
+                  DEPOL_COLUMN // ' columns,'
+write(string2, *) 'which ' // trim(optical_properties_file) // ' does not have'
+call error_handler(E_ERR, routine, string1, source, revision, revdate, text2=string2)
+
+end subroutine require_backscatter
 
 !----------------------------------------------------------------------
 !> Linear interpolation of one table column onto a growth factor, clamped to the endpoints

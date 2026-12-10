@@ -221,6 +221,10 @@
 ! ! kinds for atmospheric lidars
 !   QTY_ATM_LIDAR_EXTINCTION
 !   QTY_ATM_LIDAR_BACKSCATTER
+!   QTY_ATM_LIDAR_BACKSCATTER_CO           ! co-polar particle backscatter
+!   QTY_ATM_LIDAR_BACKSCATTER_CROSS        ! cross-polar particle backscatter
+!   QTY_ATM_LIDAR_DEPOL_RATIO              ! particle linear depolarization ratio
+!   QTY_ATM_LIDAR_RATIO                    ! particle lidar ratio (extinction / backscatter)
 !
 ! END DART PREPROCESS QUANTITY DEFINITIONS
 
