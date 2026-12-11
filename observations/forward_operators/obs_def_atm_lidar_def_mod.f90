@@ -14,10 +14,13 @@
 !   LIDAR_RATIO_*             particle lidar ratio, extinction / backscatter [sr]
 !
 ! All of them are particle quantities (nothing molecular, no attenuation), as retrieved by
-! e.g. EarthCARE ATLID (A-EBD). The extinction and the three backscatter types are linear in
-! the aerosol mixing ratios; the two ratios are not, and are meant for evaluation rather
-! than assimilation. The backscatter, depolarization and lidar ratio types need the bsc_eff and
-! depol_ratio columns of the optical properties table (see gocart_optics_mod).
+! e.g. EarthCARE ATLID (A-EBD), summed over every tracer of the recipe of gocart_optics_mod.
+! The extinction and the three backscatter types are linear in the aerosol mixing ratios; the
+! two ratios are not, and are meant for evaluation rather than assimilation. The backscatter,
+! depolarization and lidar ratio types need the bsc_eff and depol_ratio columns of the optical
+! properties table (see gocart_optics_mod). The recipes with spherical dust (the *_spheres
+! recipes of extinction-operator) are fine for extinction but not for these: spheres do not
+! depolarize and their backscatter is not realistic for dust.
 
 ! BEGIN DART PREPROCESS TYPE DEFINITIONS
 ! LIDAR_EXTINCTION_355nm,          QTY_ATM_LIDAR_EXTINCTION
@@ -216,9 +219,8 @@ module obs_def_atm_lidar_mod
   use  assim_model_mod, only : interpolate
   use obs_def_utilities_mod, only : track_status
   use ensemble_manager_mod,  only : ensemble_type
-  use gocart_optics_mod, only : gocart_optics_init, N_GOCART_BINS, GOCART_BIN_QTYS, &
-    bin_optics_type, get_bin_optics, bin_ext_eff, bin_bsc_eff, bin_depol_ratio, &
-    optics_are_hygroscopic, get_expected_growth_factor
+  use gocart_optics_mod, only : gocart_optics_init, get_num_tracers, get_tracer_qty, &
+    get_tracer_optics, optics_need_humidity, get_expected_relative_humidity
 
   implicit none
   private
@@ -245,7 +247,7 @@ module obs_def_atm_lidar_mod
 
 contains
 
-  ! Reads the optical properties table shared with the GOCART AOD operator
+  ! Reads the recipe and optical properties shared with the GOCART AOD operator
   subroutine initialize_module()
     if (module_initialized) return
     module_initialized = .true.
@@ -256,11 +258,10 @@ contains
 
   ! Computes the particle extinction [1/m] and, with want_backscatter, the particle
   ! backscatter [1/(m sr)] and its cross-polar component from the aerosol mixing ratios.
-  ! Mirrors compute_extinction_profiles() of the offline python operator: every bin
-  ! contributes its concentration times the table's efficiency at the ambient growth factor,
-  ! and d / (1 + d) of its backscatter is cross-polar, d being the bin's particle linear
-  ! depolarization ratio. Without want_backscatter the two backscatter arrays stay at zero
-  ! and the table does not need the backscatter columns.
+  ! Mirrors compute_extinction_profiles() of the offline python operator: every tracer of the
+  ! recipe contributes its concentration times its efficiencies at the ambient humidity (see
+  ! get_tracer_optics). Without want_backscatter the two backscatter arrays stay at zero and
+  ! the table does not need the backscatter columns.
   subroutine get_lidar_profiles(wavelength, want_backscatter, state_handle, ens_size, location, &
       extinction, backscatter, cross, istatus)
     integer, intent(in) :: wavelength
@@ -271,13 +272,10 @@ contains
     real(r8), intent(out) :: extinction(ens_size), backscatter(ens_size), cross(ens_size)
     integer, intent(out) :: istatus(ens_size)
 
-    ! Optical properties of the current aerosol bin
-    type(bin_optics_type) :: props
-
-    integer :: bin
+    integer :: itracer
 
     ! Storage for model state variables
-    real(r8), dimension(ens_size) :: rho, growth_factor, concentration, efficiency, depol, bsc
+    real(r8), dimension(ens_size) :: rho, rh, concentration, ext_eff, bsc_eff, cross_eff
 
     ! Error handling
     integer :: this_istatus(ens_size)
@@ -291,44 +289,40 @@ contains
     extinction(:) = 0.0_r8
     backscatter(:) = 0.0_r8
     cross(:) = 0.0_r8
-    growth_factor(:) = 1.0_r8
+    rh(:) = 0.0_r8
 
     ! Grab airdensity from state
     call interpolate(state_handle, ens_size, location, QTY_DENSITY, rho, this_istatus)
     call track_status(ens_size, this_istatus, extinction, istatus, return_now)
     if (return_now) return
 
-    ! Get the hygroscopic growth of the particles, but only if the optical properties are
-    ! resolved over it. A table without a growth factor axis keeps the old, dry behaviour.
-    if (optics_are_hygroscopic()) then
-      call get_expected_growth_factor(state_handle, ens_size, location, growth_factor, this_istatus)
+    ! The relative humidity, but only if some optics of the recipe grow with it
+    if (optics_need_humidity()) then
+      call get_expected_relative_humidity(state_handle, ens_size, location, rh, this_istatus)
       call track_status(ens_size, this_istatus, extinction, istatus, return_now)
       if (return_now) return
     endif
 
-    ! For each size bin, get mixing ratio, compute concentration and then the optics
-    do bin = 1, N_GOCART_BINS
-      call get_bin_optics(wavelength, GOCART_BIN_QTYS(bin), props)
-
-      call interpolate(state_handle, ens_size, location, GOCART_BIN_QTYS(bin), &
+    ! For each tracer, get mixing ratio, compute concentration and then the optics
+    do itracer = 1, get_num_tracers()
+      call interpolate(state_handle, ens_size, location, get_tracer_qty(itracer), &
         concentration, this_istatus)
       call track_status(ens_size, this_istatus, extinction, istatus, return_now)
       if (return_now) return
 
       ! Multiply w/ density to get concentration
-      concentration = concentration * rho * 1.0e-9_r8  ! Convert from ug/m^3 to kg/m^3
-
-      call bin_ext_eff(props, growth_factor, efficiency)
-      extinction = extinction + max(concentration * efficiency, 0.0_r8)  ! 1/m, never negative
+      concentration = concentration * rho * 1.0e-9_r8  ! Convert from ug/kg to kg/m^3
 
       if (want_backscatter) then
-        call bin_bsc_eff(props, growth_factor, efficiency)
-        call bin_depol_ratio(props, growth_factor, depol)
-        bsc = max(concentration * efficiency, 0.0_r8)  ! 1/(m sr), never negative
-
-        backscatter = backscatter + bsc
-        cross = cross + depol / (1.0_r8 + depol) * bsc
+        call get_tracer_optics(wavelength, itracer, rh, ext_eff, &
+          bsc_eff = bsc_eff, cross_eff = cross_eff)
+        ! 1/(m sr), never negative
+        backscatter = backscatter + max(concentration * bsc_eff, 0.0_r8)
+        cross = cross + max(concentration * cross_eff, 0.0_r8)
+      else
+        call get_tracer_optics(wavelength, itracer, rh, ext_eff)
       endif
+      extinction = extinction + max(concentration * ext_eff, 0.0_r8)  ! 1/m, never negative
     end do
   end subroutine get_lidar_profiles
 

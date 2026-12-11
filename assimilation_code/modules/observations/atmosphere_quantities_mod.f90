@@ -214,6 +214,12 @@
 !   QTY_GC_SEAS_BIN2                       ! WRF-GOCART Sea salt bin 2 mixing ratio (SEAS_2)
 !   QTY_GC_SEAS_BIN3                       ! WRF-GOCART Sea salt bin 3 mixing ratio (SEAS_3)
 !   QTY_GC_SEAS_BIN4                       ! WRF-GOCART Sea salt bin 4 mixing ratio (SEAS_4)
+!   QTY_GC_BC1                             ! WRF-GOCART hydrophobic black carbon mixing ratio (BC1)
+!   QTY_GC_BC2                             ! WRF-GOCART hydrophilic black carbon mixing ratio (BC2)
+!   QTY_GC_OC1                             ! WRF-GOCART hydrophobic organic carbon mixing ratio (OC1)
+!   QTY_GC_OC2                             ! WRF-GOCART hydrophilic organic carbon mixing ratio (OC2)
+!   QTY_GC_SULF                            ! WRF-GOCART sulphate volume mixing ratio, ppmv (sulf)
+!   QTY_GC_NO3F                            ! WRF-ReACT fine nitrate mixing ratio (NO3F)
 !
 ! ! HLOS kind for satellite wind profilers (e.g. AEOLUS)
 !   QTY_HLOS_WIND

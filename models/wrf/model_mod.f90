@@ -98,6 +98,12 @@ use      obs_kind_mod,   only : QTY_U_WIND_COMPONENT, QTY_V_WIND_COMPONENT, &
                                 QTY_GC_SEAS_BIN2, &
                                 QTY_GC_SEAS_BIN3, &
                                 QTY_GC_SEAS_BIN4, &
+                                QTY_GC_BC1, &
+                                QTY_GC_BC2, &
+                                QTY_GC_OC1, &
+                                QTY_GC_OC2, &
+                                QTY_GC_SULF, &
+                                QTY_GC_NO3F, &
                                 get_index_for_quantity, get_num_quantities, &
                                 get_name_for_quantity
 
@@ -347,7 +353,8 @@ TYPE wrf_static_data_for_dart
               type_ps, type_mu, type_tsk, type_tslb, type_sh2o, &
               type_smois, type_2dflash, &
               type_dust_1, type_dust_2, type_dust_3, type_dust_4, type_dust_5, &
-              type_seas_1, type_seas_2, type_seas_3, type_seas_4
+              type_seas_1, type_seas_2, type_seas_3, type_seas_4, &
+              type_bc1, type_bc2, type_oc1, type_oc2, type_sulf, type_no3f
 
    integer :: number_of_wrf_variables
    integer(i8), dimension(:,:), pointer :: var_index
@@ -784,6 +791,12 @@ WRFDomains : do id=1,num_domains
    wrf%dom(id)%type_seas_2 = get_type_ind_from_type_string(id,'SEAS_2')
    wrf%dom(id)%type_seas_3 = get_type_ind_from_type_string(id,'SEAS_3')
    wrf%dom(id)%type_seas_4 = get_type_ind_from_type_string(id,'SEAS_4')
+   wrf%dom(id)%type_bc1    = get_type_ind_from_type_string(id,'BC1')
+   wrf%dom(id)%type_bc2    = get_type_ind_from_type_string(id,'BC2')
+   wrf%dom(id)%type_oc1    = get_type_ind_from_type_string(id,'OC1')
+   wrf%dom(id)%type_oc2    = get_type_ind_from_type_string(id,'OC2')
+   wrf%dom(id)%type_sulf   = get_type_ind_from_type_string(id,'sulf')
+   wrf%dom(id)%type_no3f   = get_type_ind_from_type_string(id,'NO3F')
 
    ! variable bound table for setting upper and lower bounds of variables 
    var_bounds_table(1:wrf%dom(id)%number_of_wrf_variables,1) = wrf%dom(id)%lower_bound
@@ -1454,7 +1467,13 @@ else
        obs_kind == QTY_GC_SEAS_BIN1 .or. &
        obs_kind == QTY_GC_SEAS_BIN2 .or. &
        obs_kind == QTY_GC_SEAS_BIN3 .or. &
-       obs_kind == QTY_GC_SEAS_BIN4) then
+       obs_kind == QTY_GC_SEAS_BIN4 .or. &
+       obs_kind == QTY_GC_BC1 .or. &
+       obs_kind == QTY_GC_BC2 .or. &
+       obs_kind == QTY_GC_OC1 .or. &
+       obs_kind == QTY_GC_OC2 .or. &
+       obs_kind == QTY_GC_SULF .or. &
+       obs_kind == QTY_GC_NO3F) then
 
        call simple_interp_distrib(fld, wrf, id, i, j, k, obs_kind, dxm, dx, dy, dym, uniquek, ens_size, state_handle)
        if (all(fld == missing_r8)) goto 200
@@ -8518,6 +8537,24 @@ else if ( ( obs_kind == QTY_GC_SEAS_BIN3 )        .and. ( wrf%dom(id)%type_seas_
 else if ( ( obs_kind == QTY_GC_SEAS_BIN4 )        .and. ( wrf%dom(id)%type_seas_4 >= 0 ) )then
    part_of_state_vector = .true.
    wrf_type = wrf%dom(id)%type_seas_4
+else if ( ( obs_kind == QTY_GC_BC1 )        .and. ( wrf%dom(id)%type_bc1 >= 0 ) )then
+   part_of_state_vector = .true.
+   wrf_type = wrf%dom(id)%type_bc1
+else if ( ( obs_kind == QTY_GC_BC2 )        .and. ( wrf%dom(id)%type_bc2 >= 0 ) )then
+   part_of_state_vector = .true.
+   wrf_type = wrf%dom(id)%type_bc2
+else if ( ( obs_kind == QTY_GC_OC1 )        .and. ( wrf%dom(id)%type_oc1 >= 0 ) )then
+   part_of_state_vector = .true.
+   wrf_type = wrf%dom(id)%type_oc1
+else if ( ( obs_kind == QTY_GC_OC2 )        .and. ( wrf%dom(id)%type_oc2 >= 0 ) )then
+   part_of_state_vector = .true.
+   wrf_type = wrf%dom(id)%type_oc2
+else if ( ( obs_kind == QTY_GC_SULF )        .and. ( wrf%dom(id)%type_sulf >= 0 ) )then
+   part_of_state_vector = .true.
+   wrf_type = wrf%dom(id)%type_sulf
+else if ( ( obs_kind == QTY_GC_NO3F )        .and. ( wrf%dom(id)%type_no3f >= 0 ) )then
+   part_of_state_vector = .true.
+   wrf_type = wrf%dom(id)%type_no3f
 else
    call error_handler(E_MSG, 'obs_kind_in_state_vector', &
       'obs_kind "'//trim(get_name_for_quantity(obs_kind))//'" is not in state vector 2', &

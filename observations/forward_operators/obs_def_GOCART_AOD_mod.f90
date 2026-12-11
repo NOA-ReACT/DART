@@ -3,6 +3,20 @@
 ! http://www.image.ucar.edu/DAReS/DART/DART_download
 !
 
+! Aerosol optical depth of the GOCART aerosol of WRF-Chem, at 355, 500, 532, 550 and 1064 nm:
+!
+!   GOCART_AOD_*    all tracers of the recipe
+!   GOCART_DOD_*    dust            (recipe group DUST)
+!   GOCART_SSOD_*   sea salt        (recipe group SEAS)
+!   GOCART_BCOD_*   black carbon    (recipe group BC)
+!   GOCART_OCOD_*   organic matter  (recipe group OC)
+!   GOCART_SUOD_*   sulphate        (recipe group SULFATE)
+!   GOCART_NIOD_*   nitrate         (recipe group NITRATE)
+!
+! each in total, fine mode (_FINE_) and coarse mode (_COARSE_). Which model tracers make up
+! each group, and their optics, come from the recipe of gocart_optics_mod (see there). An
+! observation of a group the recipe does not have stops the run.
+
 ! BEGIN DART PREPROCESS TYPE DEFINITIONS
 ! GOCART_AOD_355nm,          QTY_AOD
 ! GOCART_AOD_500nm,          QTY_AOD
@@ -49,150 +63,389 @@
 ! GOCART_SSOD_COARSE_532nm,  QTY_AOD
 ! GOCART_SSOD_COARSE_550nm,  QTY_AOD
 ! GOCART_SSOD_COARSE_1064nm, QTY_AOD
+! GOCART_BCOD_355nm,         QTY_AOD
+! GOCART_BCOD_500nm,         QTY_AOD
+! GOCART_BCOD_532nm,         QTY_AOD
+! GOCART_BCOD_550nm,         QTY_AOD
+! GOCART_BCOD_1064nm,        QTY_AOD
+! GOCART_BCOD_FINE_355nm,    QTY_AOD
+! GOCART_BCOD_FINE_500nm,    QTY_AOD
+! GOCART_BCOD_FINE_532nm,    QTY_AOD
+! GOCART_BCOD_FINE_550nm,    QTY_AOD
+! GOCART_BCOD_FINE_1064nm,   QTY_AOD
+! GOCART_BCOD_COARSE_355nm,  QTY_AOD
+! GOCART_BCOD_COARSE_500nm,  QTY_AOD
+! GOCART_BCOD_COARSE_532nm,  QTY_AOD
+! GOCART_BCOD_COARSE_550nm,  QTY_AOD
+! GOCART_BCOD_COARSE_1064nm, QTY_AOD
+! GOCART_OCOD_355nm,         QTY_AOD
+! GOCART_OCOD_500nm,         QTY_AOD
+! GOCART_OCOD_532nm,         QTY_AOD
+! GOCART_OCOD_550nm,         QTY_AOD
+! GOCART_OCOD_1064nm,        QTY_AOD
+! GOCART_OCOD_FINE_355nm,    QTY_AOD
+! GOCART_OCOD_FINE_500nm,    QTY_AOD
+! GOCART_OCOD_FINE_532nm,    QTY_AOD
+! GOCART_OCOD_FINE_550nm,    QTY_AOD
+! GOCART_OCOD_FINE_1064nm,   QTY_AOD
+! GOCART_OCOD_COARSE_355nm,  QTY_AOD
+! GOCART_OCOD_COARSE_500nm,  QTY_AOD
+! GOCART_OCOD_COARSE_532nm,  QTY_AOD
+! GOCART_OCOD_COARSE_550nm,  QTY_AOD
+! GOCART_OCOD_COARSE_1064nm, QTY_AOD
+! GOCART_SUOD_355nm,         QTY_AOD
+! GOCART_SUOD_500nm,         QTY_AOD
+! GOCART_SUOD_532nm,         QTY_AOD
+! GOCART_SUOD_550nm,         QTY_AOD
+! GOCART_SUOD_1064nm,        QTY_AOD
+! GOCART_SUOD_FINE_355nm,    QTY_AOD
+! GOCART_SUOD_FINE_500nm,    QTY_AOD
+! GOCART_SUOD_FINE_532nm,    QTY_AOD
+! GOCART_SUOD_FINE_550nm,    QTY_AOD
+! GOCART_SUOD_FINE_1064nm,   QTY_AOD
+! GOCART_SUOD_COARSE_355nm,  QTY_AOD
+! GOCART_SUOD_COARSE_500nm,  QTY_AOD
+! GOCART_SUOD_COARSE_532nm,  QTY_AOD
+! GOCART_SUOD_COARSE_550nm,  QTY_AOD
+! GOCART_SUOD_COARSE_1064nm, QTY_AOD
+! GOCART_NIOD_355nm,         QTY_AOD
+! GOCART_NIOD_500nm,         QTY_AOD
+! GOCART_NIOD_532nm,         QTY_AOD
+! GOCART_NIOD_550nm,         QTY_AOD
+! GOCART_NIOD_1064nm,        QTY_AOD
+! GOCART_NIOD_FINE_355nm,    QTY_AOD
+! GOCART_NIOD_FINE_500nm,    QTY_AOD
+! GOCART_NIOD_FINE_532nm,    QTY_AOD
+! GOCART_NIOD_FINE_550nm,    QTY_AOD
+! GOCART_NIOD_FINE_1064nm,   QTY_AOD
+! GOCART_NIOD_COARSE_355nm,  QTY_AOD
+! GOCART_NIOD_COARSE_500nm,  QTY_AOD
+! GOCART_NIOD_COARSE_532nm,  QTY_AOD
+! GOCART_NIOD_COARSE_550nm,  QTY_AOD
+! GOCART_NIOD_COARSE_1064nm, QTY_AOD
 ! END DART PREPROCESS TYPE DEFINITIONS
 
 ! BEGIN DART PREPROCESS USE OF SPECIAL OBS_DEF MODULE
 !   use obs_def_GOCART_AOD_mod, only : get_aod, &
-!      AOD_MODE_TOTAL, AOD_MODE_FINE, AOD_MODE_COARSE, &
-!      AOD_SPECIES_ALL, AOD_SPECIES_DUST, AOD_SPECIES_SEAS
+!      AOD_MODE_TOTAL, AOD_MODE_FINE, AOD_MODE_COARSE
 ! END DART PREPROCESS USE OF SPECIAL OBS_DEF MODULE
 
 
 ! BEGIN DART PREPROCESS GET_EXPECTED_OBS_FROM_DEF
 !      case(GOCART_AOD_355nm)
-!         call get_aod(355, AOD_MODE_TOTAL, AOD_SPECIES_ALL, &
+!         call get_aod(355, AOD_MODE_TOTAL, '', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_AOD_500nm)
-!         call get_aod(500, AOD_MODE_TOTAL, AOD_SPECIES_ALL, &
+!         call get_aod(500, AOD_MODE_TOTAL, '', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_AOD_532nm)
-!         call get_aod(532, AOD_MODE_TOTAL, AOD_SPECIES_ALL, &
+!         call get_aod(532, AOD_MODE_TOTAL, '', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_AOD_550nm)
-!         call get_aod(550, AOD_MODE_TOTAL, AOD_SPECIES_ALL, &
+!         call get_aod(550, AOD_MODE_TOTAL, '', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_AOD_1064nm)
-!         call get_aod(1064, AOD_MODE_TOTAL, AOD_SPECIES_ALL, &
+!         call get_aod(1064, AOD_MODE_TOTAL, '', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_AOD_FINE_355nm)
-!         call get_aod(355, AOD_MODE_FINE, AOD_SPECIES_ALL, &
+!         call get_aod(355, AOD_MODE_FINE, '', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_AOD_FINE_500nm)
-!         call get_aod(500, AOD_MODE_FINE, AOD_SPECIES_ALL, &
+!         call get_aod(500, AOD_MODE_FINE, '', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_AOD_FINE_532nm)
-!         call get_aod(532, AOD_MODE_FINE, AOD_SPECIES_ALL, &
+!         call get_aod(532, AOD_MODE_FINE, '', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_AOD_FINE_550nm)
-!         call get_aod(550, AOD_MODE_FINE, AOD_SPECIES_ALL, &
+!         call get_aod(550, AOD_MODE_FINE, '', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_AOD_FINE_1064nm)
-!         call get_aod(1064, AOD_MODE_FINE, AOD_SPECIES_ALL, &
+!         call get_aod(1064, AOD_MODE_FINE, '', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_AOD_COARSE_355nm)
-!         call get_aod(355, AOD_MODE_COARSE, AOD_SPECIES_ALL, &
+!         call get_aod(355, AOD_MODE_COARSE, '', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_AOD_COARSE_500nm)
-!         call get_aod(500, AOD_MODE_COARSE, AOD_SPECIES_ALL, &
+!         call get_aod(500, AOD_MODE_COARSE, '', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_AOD_COARSE_532nm)
-!         call get_aod(532, AOD_MODE_COARSE, AOD_SPECIES_ALL, &
+!         call get_aod(532, AOD_MODE_COARSE, '', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_AOD_COARSE_550nm)
-!         call get_aod(550, AOD_MODE_COARSE, AOD_SPECIES_ALL, &
+!         call get_aod(550, AOD_MODE_COARSE, '', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_AOD_COARSE_1064nm)
-!         call get_aod(1064, AOD_MODE_COARSE, AOD_SPECIES_ALL, &
+!         call get_aod(1064, AOD_MODE_COARSE, '', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_DOD_355nm)
-!         call get_aod(355, AOD_MODE_TOTAL, AOD_SPECIES_DUST, &
+!         call get_aod(355, AOD_MODE_TOTAL, 'DUST', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_DOD_500nm)
-!         call get_aod(500, AOD_MODE_TOTAL, AOD_SPECIES_DUST, &
+!         call get_aod(500, AOD_MODE_TOTAL, 'DUST', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_DOD_532nm)
-!         call get_aod(532, AOD_MODE_TOTAL, AOD_SPECIES_DUST, &
+!         call get_aod(532, AOD_MODE_TOTAL, 'DUST', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_DOD_550nm)
-!         call get_aod(550, AOD_MODE_TOTAL, AOD_SPECIES_DUST, &
+!         call get_aod(550, AOD_MODE_TOTAL, 'DUST', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_DOD_1064nm)
-!         call get_aod(1064, AOD_MODE_TOTAL, AOD_SPECIES_DUST, &
+!         call get_aod(1064, AOD_MODE_TOTAL, 'DUST', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_DOD_FINE_355nm)
-!         call get_aod(355, AOD_MODE_FINE, AOD_SPECIES_DUST, &
+!         call get_aod(355, AOD_MODE_FINE, 'DUST', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_DOD_FINE_500nm)
-!         call get_aod(500, AOD_MODE_FINE, AOD_SPECIES_DUST, &
+!         call get_aod(500, AOD_MODE_FINE, 'DUST', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_DOD_FINE_532nm)
-!         call get_aod(532, AOD_MODE_FINE, AOD_SPECIES_DUST, &
+!         call get_aod(532, AOD_MODE_FINE, 'DUST', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_DOD_FINE_550nm)
-!         call get_aod(550, AOD_MODE_FINE, AOD_SPECIES_DUST, &
+!         call get_aod(550, AOD_MODE_FINE, 'DUST', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_DOD_FINE_1064nm)
-!         call get_aod(1064, AOD_MODE_FINE, AOD_SPECIES_DUST, &
+!         call get_aod(1064, AOD_MODE_FINE, 'DUST', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_DOD_COARSE_355nm)
-!         call get_aod(355, AOD_MODE_COARSE, AOD_SPECIES_DUST, &
+!         call get_aod(355, AOD_MODE_COARSE, 'DUST', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_DOD_COARSE_500nm)
-!         call get_aod(500, AOD_MODE_COARSE, AOD_SPECIES_DUST, &
+!         call get_aod(500, AOD_MODE_COARSE, 'DUST', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_DOD_COARSE_532nm)
-!         call get_aod(532, AOD_MODE_COARSE, AOD_SPECIES_DUST, &
+!         call get_aod(532, AOD_MODE_COARSE, 'DUST', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_DOD_COARSE_550nm)
-!         call get_aod(550, AOD_MODE_COARSE, AOD_SPECIES_DUST, &
+!         call get_aod(550, AOD_MODE_COARSE, 'DUST', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_DOD_COARSE_1064nm)
-!         call get_aod(1064, AOD_MODE_COARSE, AOD_SPECIES_DUST, &
+!         call get_aod(1064, AOD_MODE_COARSE, 'DUST', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_SSOD_355nm)
-!         call get_aod(355, AOD_MODE_TOTAL, AOD_SPECIES_SEAS, &
+!         call get_aod(355, AOD_MODE_TOTAL, 'SEAS', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_SSOD_500nm)
-!         call get_aod(500, AOD_MODE_TOTAL, AOD_SPECIES_SEAS, &
+!         call get_aod(500, AOD_MODE_TOTAL, 'SEAS', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_SSOD_532nm)
-!         call get_aod(532, AOD_MODE_TOTAL, AOD_SPECIES_SEAS, &
+!         call get_aod(532, AOD_MODE_TOTAL, 'SEAS', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_SSOD_550nm)
-!         call get_aod(550, AOD_MODE_TOTAL, AOD_SPECIES_SEAS, &
+!         call get_aod(550, AOD_MODE_TOTAL, 'SEAS', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_SSOD_1064nm)
-!         call get_aod(1064, AOD_MODE_TOTAL, AOD_SPECIES_SEAS, &
+!         call get_aod(1064, AOD_MODE_TOTAL, 'SEAS', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_SSOD_FINE_355nm)
-!         call get_aod(355, AOD_MODE_FINE, AOD_SPECIES_SEAS, &
+!         call get_aod(355, AOD_MODE_FINE, 'SEAS', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_SSOD_FINE_500nm)
-!         call get_aod(500, AOD_MODE_FINE, AOD_SPECIES_SEAS, &
+!         call get_aod(500, AOD_MODE_FINE, 'SEAS', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_SSOD_FINE_532nm)
-!         call get_aod(532, AOD_MODE_FINE, AOD_SPECIES_SEAS, &
+!         call get_aod(532, AOD_MODE_FINE, 'SEAS', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_SSOD_FINE_550nm)
-!         call get_aod(550, AOD_MODE_FINE, AOD_SPECIES_SEAS, &
+!         call get_aod(550, AOD_MODE_FINE, 'SEAS', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_SSOD_FINE_1064nm)
-!         call get_aod(1064, AOD_MODE_FINE, AOD_SPECIES_SEAS, &
+!         call get_aod(1064, AOD_MODE_FINE, 'SEAS', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_SSOD_COARSE_355nm)
-!         call get_aod(355, AOD_MODE_COARSE, AOD_SPECIES_SEAS, &
+!         call get_aod(355, AOD_MODE_COARSE, 'SEAS', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_SSOD_COARSE_500nm)
-!         call get_aod(500, AOD_MODE_COARSE, AOD_SPECIES_SEAS, &
+!         call get_aod(500, AOD_MODE_COARSE, 'SEAS', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_SSOD_COARSE_532nm)
-!         call get_aod(532, AOD_MODE_COARSE, AOD_SPECIES_SEAS, &
+!         call get_aod(532, AOD_MODE_COARSE, 'SEAS', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_SSOD_COARSE_550nm)
-!         call get_aod(550, AOD_MODE_COARSE, AOD_SPECIES_SEAS, &
+!         call get_aod(550, AOD_MODE_COARSE, 'SEAS', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 !      case(GOCART_SSOD_COARSE_1064nm)
-!         call get_aod(1064, AOD_MODE_COARSE, AOD_SPECIES_SEAS, &
+!         call get_aod(1064, AOD_MODE_COARSE, 'SEAS', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_BCOD_355nm)
+!         call get_aod(355, AOD_MODE_TOTAL, 'BC', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_BCOD_500nm)
+!         call get_aod(500, AOD_MODE_TOTAL, 'BC', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_BCOD_532nm)
+!         call get_aod(532, AOD_MODE_TOTAL, 'BC', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_BCOD_550nm)
+!         call get_aod(550, AOD_MODE_TOTAL, 'BC', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_BCOD_1064nm)
+!         call get_aod(1064, AOD_MODE_TOTAL, 'BC', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_BCOD_FINE_355nm)
+!         call get_aod(355, AOD_MODE_FINE, 'BC', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_BCOD_FINE_500nm)
+!         call get_aod(500, AOD_MODE_FINE, 'BC', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_BCOD_FINE_532nm)
+!         call get_aod(532, AOD_MODE_FINE, 'BC', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_BCOD_FINE_550nm)
+!         call get_aod(550, AOD_MODE_FINE, 'BC', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_BCOD_FINE_1064nm)
+!         call get_aod(1064, AOD_MODE_FINE, 'BC', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_BCOD_COARSE_355nm)
+!         call get_aod(355, AOD_MODE_COARSE, 'BC', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_BCOD_COARSE_500nm)
+!         call get_aod(500, AOD_MODE_COARSE, 'BC', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_BCOD_COARSE_532nm)
+!         call get_aod(532, AOD_MODE_COARSE, 'BC', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_BCOD_COARSE_550nm)
+!         call get_aod(550, AOD_MODE_COARSE, 'BC', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_BCOD_COARSE_1064nm)
+!         call get_aod(1064, AOD_MODE_COARSE, 'BC', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_OCOD_355nm)
+!         call get_aod(355, AOD_MODE_TOTAL, 'OC', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_OCOD_500nm)
+!         call get_aod(500, AOD_MODE_TOTAL, 'OC', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_OCOD_532nm)
+!         call get_aod(532, AOD_MODE_TOTAL, 'OC', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_OCOD_550nm)
+!         call get_aod(550, AOD_MODE_TOTAL, 'OC', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_OCOD_1064nm)
+!         call get_aod(1064, AOD_MODE_TOTAL, 'OC', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_OCOD_FINE_355nm)
+!         call get_aod(355, AOD_MODE_FINE, 'OC', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_OCOD_FINE_500nm)
+!         call get_aod(500, AOD_MODE_FINE, 'OC', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_OCOD_FINE_532nm)
+!         call get_aod(532, AOD_MODE_FINE, 'OC', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_OCOD_FINE_550nm)
+!         call get_aod(550, AOD_MODE_FINE, 'OC', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_OCOD_FINE_1064nm)
+!         call get_aod(1064, AOD_MODE_FINE, 'OC', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_OCOD_COARSE_355nm)
+!         call get_aod(355, AOD_MODE_COARSE, 'OC', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_OCOD_COARSE_500nm)
+!         call get_aod(500, AOD_MODE_COARSE, 'OC', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_OCOD_COARSE_532nm)
+!         call get_aod(532, AOD_MODE_COARSE, 'OC', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_OCOD_COARSE_550nm)
+!         call get_aod(550, AOD_MODE_COARSE, 'OC', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_OCOD_COARSE_1064nm)
+!         call get_aod(1064, AOD_MODE_COARSE, 'OC', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_SUOD_355nm)
+!         call get_aod(355, AOD_MODE_TOTAL, 'SULFATE', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_SUOD_500nm)
+!         call get_aod(500, AOD_MODE_TOTAL, 'SULFATE', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_SUOD_532nm)
+!         call get_aod(532, AOD_MODE_TOTAL, 'SULFATE', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_SUOD_550nm)
+!         call get_aod(550, AOD_MODE_TOTAL, 'SULFATE', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_SUOD_1064nm)
+!         call get_aod(1064, AOD_MODE_TOTAL, 'SULFATE', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_SUOD_FINE_355nm)
+!         call get_aod(355, AOD_MODE_FINE, 'SULFATE', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_SUOD_FINE_500nm)
+!         call get_aod(500, AOD_MODE_FINE, 'SULFATE', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_SUOD_FINE_532nm)
+!         call get_aod(532, AOD_MODE_FINE, 'SULFATE', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_SUOD_FINE_550nm)
+!         call get_aod(550, AOD_MODE_FINE, 'SULFATE', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_SUOD_FINE_1064nm)
+!         call get_aod(1064, AOD_MODE_FINE, 'SULFATE', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_SUOD_COARSE_355nm)
+!         call get_aod(355, AOD_MODE_COARSE, 'SULFATE', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_SUOD_COARSE_500nm)
+!         call get_aod(500, AOD_MODE_COARSE, 'SULFATE', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_SUOD_COARSE_532nm)
+!         call get_aod(532, AOD_MODE_COARSE, 'SULFATE', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_SUOD_COARSE_550nm)
+!         call get_aod(550, AOD_MODE_COARSE, 'SULFATE', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_SUOD_COARSE_1064nm)
+!         call get_aod(1064, AOD_MODE_COARSE, 'SULFATE', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_NIOD_355nm)
+!         call get_aod(355, AOD_MODE_TOTAL, 'NITRATE', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_NIOD_500nm)
+!         call get_aod(500, AOD_MODE_TOTAL, 'NITRATE', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_NIOD_532nm)
+!         call get_aod(532, AOD_MODE_TOTAL, 'NITRATE', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_NIOD_550nm)
+!         call get_aod(550, AOD_MODE_TOTAL, 'NITRATE', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_NIOD_1064nm)
+!         call get_aod(1064, AOD_MODE_TOTAL, 'NITRATE', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_NIOD_FINE_355nm)
+!         call get_aod(355, AOD_MODE_FINE, 'NITRATE', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_NIOD_FINE_500nm)
+!         call get_aod(500, AOD_MODE_FINE, 'NITRATE', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_NIOD_FINE_532nm)
+!         call get_aod(532, AOD_MODE_FINE, 'NITRATE', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_NIOD_FINE_550nm)
+!         call get_aod(550, AOD_MODE_FINE, 'NITRATE', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_NIOD_FINE_1064nm)
+!         call get_aod(1064, AOD_MODE_FINE, 'NITRATE', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_NIOD_COARSE_355nm)
+!         call get_aod(355, AOD_MODE_COARSE, 'NITRATE', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_NIOD_COARSE_500nm)
+!         call get_aod(500, AOD_MODE_COARSE, 'NITRATE', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_NIOD_COARSE_532nm)
+!         call get_aod(532, AOD_MODE_COARSE, 'NITRATE', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_NIOD_COARSE_550nm)
+!         call get_aod(550, AOD_MODE_COARSE, 'NITRATE', &
+!            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
+!      case(GOCART_NIOD_COARSE_1064nm)
+!         call get_aod(1064, AOD_MODE_COARSE, 'NITRATE', &
 !            state_handle, ens_size, location, obs_def%key, expected_obs, istatus)
 ! END DART PREPROCESS GET_EXPECTED_OBS_FROM_DEF
 
@@ -211,7 +464,27 @@
 !        GOCART_SSOD_550nm, GOCART_SSOD_1064nm, GOCART_SSOD_FINE_355nm, &
 !        GOCART_SSOD_FINE_500nm, GOCART_SSOD_FINE_532nm, GOCART_SSOD_FINE_550nm, &
 !        GOCART_SSOD_FINE_1064nm, GOCART_SSOD_COARSE_355nm, GOCART_SSOD_COARSE_500nm, &
-!        GOCART_SSOD_COARSE_532nm, GOCART_SSOD_COARSE_550nm, GOCART_SSOD_COARSE_1064nm)
+!        GOCART_SSOD_COARSE_532nm, GOCART_SSOD_COARSE_550nm, GOCART_SSOD_COARSE_1064nm, &
+!        GOCART_BCOD_355nm, GOCART_BCOD_500nm, GOCART_BCOD_532nm, &
+!        GOCART_BCOD_550nm, GOCART_BCOD_1064nm, GOCART_BCOD_FINE_355nm, &
+!        GOCART_BCOD_FINE_500nm, GOCART_BCOD_FINE_532nm, GOCART_BCOD_FINE_550nm, &
+!        GOCART_BCOD_FINE_1064nm, GOCART_BCOD_COARSE_355nm, GOCART_BCOD_COARSE_500nm, &
+!        GOCART_BCOD_COARSE_532nm, GOCART_BCOD_COARSE_550nm, GOCART_BCOD_COARSE_1064nm, &
+!        GOCART_OCOD_355nm, GOCART_OCOD_500nm, GOCART_OCOD_532nm, &
+!        GOCART_OCOD_550nm, GOCART_OCOD_1064nm, GOCART_OCOD_FINE_355nm, &
+!        GOCART_OCOD_FINE_500nm, GOCART_OCOD_FINE_532nm, GOCART_OCOD_FINE_550nm, &
+!        GOCART_OCOD_FINE_1064nm, GOCART_OCOD_COARSE_355nm, GOCART_OCOD_COARSE_500nm, &
+!        GOCART_OCOD_COARSE_532nm, GOCART_OCOD_COARSE_550nm, GOCART_OCOD_COARSE_1064nm, &
+!        GOCART_SUOD_355nm, GOCART_SUOD_500nm, GOCART_SUOD_532nm, &
+!        GOCART_SUOD_550nm, GOCART_SUOD_1064nm, GOCART_SUOD_FINE_355nm, &
+!        GOCART_SUOD_FINE_500nm, GOCART_SUOD_FINE_532nm, GOCART_SUOD_FINE_550nm, &
+!        GOCART_SUOD_FINE_1064nm, GOCART_SUOD_COARSE_355nm, GOCART_SUOD_COARSE_500nm, &
+!        GOCART_SUOD_COARSE_532nm, GOCART_SUOD_COARSE_550nm, GOCART_SUOD_COARSE_1064nm, &
+!        GOCART_NIOD_355nm, GOCART_NIOD_500nm, GOCART_NIOD_532nm, &
+!        GOCART_NIOD_550nm, GOCART_NIOD_1064nm, GOCART_NIOD_FINE_355nm, &
+!        GOCART_NIOD_FINE_500nm, GOCART_NIOD_FINE_532nm, GOCART_NIOD_FINE_550nm, &
+!        GOCART_NIOD_FINE_1064nm, GOCART_NIOD_COARSE_355nm, GOCART_NIOD_COARSE_500nm, &
+!        GOCART_NIOD_COARSE_532nm, GOCART_NIOD_COARSE_550nm, GOCART_NIOD_COARSE_1064nm)
 !      continue
 ! END DART PREPROCESS READ_OBS_DEF
 
@@ -231,7 +504,27 @@
 !        GOCART_SSOD_550nm, GOCART_SSOD_1064nm, GOCART_SSOD_FINE_355nm, &
 !        GOCART_SSOD_FINE_500nm, GOCART_SSOD_FINE_532nm, GOCART_SSOD_FINE_550nm, &
 !        GOCART_SSOD_FINE_1064nm, GOCART_SSOD_COARSE_355nm, GOCART_SSOD_COARSE_500nm, &
-!        GOCART_SSOD_COARSE_532nm, GOCART_SSOD_COARSE_550nm, GOCART_SSOD_COARSE_1064nm)
+!        GOCART_SSOD_COARSE_532nm, GOCART_SSOD_COARSE_550nm, GOCART_SSOD_COARSE_1064nm, &
+!        GOCART_BCOD_355nm, GOCART_BCOD_500nm, GOCART_BCOD_532nm, &
+!        GOCART_BCOD_550nm, GOCART_BCOD_1064nm, GOCART_BCOD_FINE_355nm, &
+!        GOCART_BCOD_FINE_500nm, GOCART_BCOD_FINE_532nm, GOCART_BCOD_FINE_550nm, &
+!        GOCART_BCOD_FINE_1064nm, GOCART_BCOD_COARSE_355nm, GOCART_BCOD_COARSE_500nm, &
+!        GOCART_BCOD_COARSE_532nm, GOCART_BCOD_COARSE_550nm, GOCART_BCOD_COARSE_1064nm, &
+!        GOCART_OCOD_355nm, GOCART_OCOD_500nm, GOCART_OCOD_532nm, &
+!        GOCART_OCOD_550nm, GOCART_OCOD_1064nm, GOCART_OCOD_FINE_355nm, &
+!        GOCART_OCOD_FINE_500nm, GOCART_OCOD_FINE_532nm, GOCART_OCOD_FINE_550nm, &
+!        GOCART_OCOD_FINE_1064nm, GOCART_OCOD_COARSE_355nm, GOCART_OCOD_COARSE_500nm, &
+!        GOCART_OCOD_COARSE_532nm, GOCART_OCOD_COARSE_550nm, GOCART_OCOD_COARSE_1064nm, &
+!        GOCART_SUOD_355nm, GOCART_SUOD_500nm, GOCART_SUOD_532nm, &
+!        GOCART_SUOD_550nm, GOCART_SUOD_1064nm, GOCART_SUOD_FINE_355nm, &
+!        GOCART_SUOD_FINE_500nm, GOCART_SUOD_FINE_532nm, GOCART_SUOD_FINE_550nm, &
+!        GOCART_SUOD_FINE_1064nm, GOCART_SUOD_COARSE_355nm, GOCART_SUOD_COARSE_500nm, &
+!        GOCART_SUOD_COARSE_532nm, GOCART_SUOD_COARSE_550nm, GOCART_SUOD_COARSE_1064nm, &
+!        GOCART_NIOD_355nm, GOCART_NIOD_500nm, GOCART_NIOD_532nm, &
+!        GOCART_NIOD_550nm, GOCART_NIOD_1064nm, GOCART_NIOD_FINE_355nm, &
+!        GOCART_NIOD_FINE_500nm, GOCART_NIOD_FINE_532nm, GOCART_NIOD_FINE_550nm, &
+!        GOCART_NIOD_FINE_1064nm, GOCART_NIOD_COARSE_355nm, GOCART_NIOD_COARSE_500nm, &
+!        GOCART_NIOD_COARSE_532nm, GOCART_NIOD_COARSE_550nm, GOCART_NIOD_COARSE_1064nm)
 !      continue
 ! END DART PREPROCESS WRITE_OBS_DEF
 
@@ -251,7 +544,27 @@
 !        GOCART_SSOD_550nm, GOCART_SSOD_1064nm, GOCART_SSOD_FINE_355nm, &
 !        GOCART_SSOD_FINE_500nm, GOCART_SSOD_FINE_532nm, GOCART_SSOD_FINE_550nm, &
 !        GOCART_SSOD_FINE_1064nm, GOCART_SSOD_COARSE_355nm, GOCART_SSOD_COARSE_500nm, &
-!        GOCART_SSOD_COARSE_532nm, GOCART_SSOD_COARSE_550nm, GOCART_SSOD_COARSE_1064nm)
+!        GOCART_SSOD_COARSE_532nm, GOCART_SSOD_COARSE_550nm, GOCART_SSOD_COARSE_1064nm, &
+!        GOCART_BCOD_355nm, GOCART_BCOD_500nm, GOCART_BCOD_532nm, &
+!        GOCART_BCOD_550nm, GOCART_BCOD_1064nm, GOCART_BCOD_FINE_355nm, &
+!        GOCART_BCOD_FINE_500nm, GOCART_BCOD_FINE_532nm, GOCART_BCOD_FINE_550nm, &
+!        GOCART_BCOD_FINE_1064nm, GOCART_BCOD_COARSE_355nm, GOCART_BCOD_COARSE_500nm, &
+!        GOCART_BCOD_COARSE_532nm, GOCART_BCOD_COARSE_550nm, GOCART_BCOD_COARSE_1064nm, &
+!        GOCART_OCOD_355nm, GOCART_OCOD_500nm, GOCART_OCOD_532nm, &
+!        GOCART_OCOD_550nm, GOCART_OCOD_1064nm, GOCART_OCOD_FINE_355nm, &
+!        GOCART_OCOD_FINE_500nm, GOCART_OCOD_FINE_532nm, GOCART_OCOD_FINE_550nm, &
+!        GOCART_OCOD_FINE_1064nm, GOCART_OCOD_COARSE_355nm, GOCART_OCOD_COARSE_500nm, &
+!        GOCART_OCOD_COARSE_532nm, GOCART_OCOD_COARSE_550nm, GOCART_OCOD_COARSE_1064nm, &
+!        GOCART_SUOD_355nm, GOCART_SUOD_500nm, GOCART_SUOD_532nm, &
+!        GOCART_SUOD_550nm, GOCART_SUOD_1064nm, GOCART_SUOD_FINE_355nm, &
+!        GOCART_SUOD_FINE_500nm, GOCART_SUOD_FINE_532nm, GOCART_SUOD_FINE_550nm, &
+!        GOCART_SUOD_FINE_1064nm, GOCART_SUOD_COARSE_355nm, GOCART_SUOD_COARSE_500nm, &
+!        GOCART_SUOD_COARSE_532nm, GOCART_SUOD_COARSE_550nm, GOCART_SUOD_COARSE_1064nm, &
+!        GOCART_NIOD_355nm, GOCART_NIOD_500nm, GOCART_NIOD_532nm, &
+!        GOCART_NIOD_550nm, GOCART_NIOD_1064nm, GOCART_NIOD_FINE_355nm, &
+!        GOCART_NIOD_FINE_500nm, GOCART_NIOD_FINE_532nm, GOCART_NIOD_FINE_550nm, &
+!        GOCART_NIOD_FINE_1064nm, GOCART_NIOD_COARSE_355nm, GOCART_NIOD_COARSE_500nm, &
+!        GOCART_NIOD_COARSE_532nm, GOCART_NIOD_COARSE_550nm, GOCART_NIOD_COARSE_1064nm)
 !      continue
 ! END DART PREPROCESS INTERACTIVE_OBS_DEF
 
@@ -263,40 +576,29 @@ module obs_def_GOCART_AOD_mod
       find_namelist_in_file, check_namelist_read, NAMELIST_NOT_PRESENT, &
       do_nml_file, do_nml_term, nmlfileunit
    use location_mod, only : location_type, set_location, get_location, VERTISLEVEL
-   use obs_kind_mod, only : QTY_DENSITY, QTY_GEOPOTENTIAL_HEIGHT, &
-      QTY_GC_DUST_BIN1, QTY_GC_DUST_BIN2, QTY_GC_DUST_BIN3, QTY_GC_DUST_BIN4, QTY_GC_DUST_BIN5, &
-      QTY_GC_SEAS_BIN1, QTY_GC_SEAS_BIN2, QTY_GC_SEAS_BIN3, QTY_GC_SEAS_BIN4
+   use obs_kind_mod, only : QTY_DENSITY, QTY_GEOPOTENTIAL_HEIGHT
    use assim_model_mod, only : interpolate
    use obs_def_utilities_mod, only : track_status
    use ensemble_manager_mod, only : ensemble_type
-   use gocart_optics_mod, only : gocart_optics_init, N_GOCART_BINS, GOCART_BIN_QTYS, &
-      bin_optics_type, get_bin_optics, bin_ext_eff, bin_fine_fraction, &
-      optics_are_hygroscopic, optics_have_fine_fraction, get_expected_growth_factor
+   use gocart_optics_mod, only : gocart_optics_init, get_num_tracers, get_tracer_qty, &
+      tracer_in_group, recipe_has_group, get_tracer_optics, &
+      optics_need_humidity, optics_have_fine_fraction, get_expected_relative_humidity
 
    implicit none
    private
 
-   public :: get_aod, AOD_MODE_TOTAL, AOD_MODE_FINE, AOD_MODE_COARSE, &
-      AOD_SPECIES_ALL, AOD_SPECIES_DUST, AOD_SPECIES_SEAS
+   public :: get_aod, AOD_MODE_TOTAL, AOD_MODE_FINE, AOD_MODE_COARSE
 
-   ! AOD modes: how much of each aerosol bin's extinction contributes to the AOD.
+   ! AOD modes: how much of each tracer's extinction contributes to the AOD.
    !   TOTAL  - all of it
    !   FINE   - the share of it coming from particles below the ambient-size cutoff the optical
    !            properties table was built with, i.e. the table's fine_fraction[1]
    !   COARSE - the remainder
-   ! Every bin contributes to every mode: the fine fraction of a bin is generally neither 0 nor
-   ! 1, and for the hygroscopic species it follows the ambient growth of the particles.
+   ! Every tracer contributes to every mode: the fine fraction of a bin is generally neither 0
+   ! nor 1, and for the hygroscopic species it follows the ambient growth of the particles.
    integer, parameter :: AOD_MODE_TOTAL  = 0
    integer, parameter :: AOD_MODE_FINE   = 1
    integer, parameter :: AOD_MODE_COARSE = 2
-
-   ! AOD species: which aerosol bins contribute to the AOD.
-   !   ALL  - every bin (AOD)
-   !   DUST - the dust bins only (dust optical depth, DOD)
-   !   SEAS - the sea salt bins only (sea salt optical depth, SSOD)
-   integer, parameter :: AOD_SPECIES_ALL  = 0
-   integer, parameter :: AOD_SPECIES_DUST = 1
-   integer, parameter :: AOD_SPECIES_SEAS = 2
 
    ! Give up looking for the model top after this many levels
    integer, parameter :: MAX_MODEL_LEVELS = 500
@@ -316,7 +618,7 @@ module obs_def_GOCART_AOD_mod
 
 contains
 
-   ! Reads the namelist and the optical properties table
+   ! Reads the namelist and the recipe and optical properties
    subroutine initialize_module()
       integer :: iunit, io
 
@@ -338,12 +640,13 @@ contains
 
    ! Forward model for Aerosol Optical Depth (AOD)
    ! `wavelength` [nm] has to be one of the wavelengths of the optical properties table
-   ! `aod_mode` selects how much of each bin contributes (see the AOD_MODE_* parameters)
-   ! `aod_species` selects which bins contribute (see the AOD_SPECIES_* parameters)
-   subroutine get_aod(wavelength, aod_mode, aod_species, state_handle, ens_size, location, key, aod, istatus)
+   ! `aod_mode` selects how much of each tracer contributes (see the AOD_MODE_* parameters)
+   ! `group` selects which tracers contribute: those of that group of the recipe, or all of
+   ! them for a blank group
+   subroutine get_aod(wavelength, aod_mode, group, state_handle, ens_size, location, key, aod, istatus)
       integer, intent(in) :: wavelength
       integer, intent(in) :: aod_mode
-      integer, intent(in) :: aod_species
+      character(len=*), intent(in) :: group
       type(ensemble_type), intent(in) :: state_handle
       integer, intent(in) :: ens_size
       type(location_type), intent(in) :: location
@@ -351,19 +654,16 @@ contains
       real(r8), intent(inout) :: aod(ens_size)
       integer, intent(out) :: istatus(ens_size)
 
-      ! Optical properties of the current aerosol bin
-      type(bin_optics_type) :: props
       type(location_type) :: vert_location
 
-      integer :: model_levels, current_level, bin
+      integer :: model_levels, current_level, itracer
       logical :: return_now
       integer :: this_istatus(ens_size)
 
       ! Storage for model variables, all (ens_size, model_levels)
-      real(r8), allocatable :: level_heights(:, :), rho(:, :), growth_factor(:, :), &
-                               extinctions(:, :)
+      real(r8), allocatable :: level_heights(:, :), rho(:, :), rh(:, :), extinctions(:, :)
 
-      real(r8), dimension(ens_size) :: concentration, ext_eff, ext, fine_fraction, &
+      real(r8), dimension(ens_size) :: concentration, ext_eff, fine_eff, ext, &
                                        layer_thickness, layer_extinction
 
       call initialize_module()
@@ -382,26 +682,24 @@ contains
          call error_handler(E_ERR, 'get_aod', string1, source, revision, revdate)
       end select
 
-      select case (aod_species)
-      case (AOD_SPECIES_ALL, AOD_SPECIES_DUST, AOD_SPECIES_SEAS)
-         continue
-      case default
-         write(string1, *) 'Unknown aod_species ', aod_species
+      if (.not. recipe_has_group(group)) then
+         write(string1, *) 'The recipe of gocart_optics_nml has no tracers of group "' // &
+                           trim(group) // '"'
          call error_handler(E_ERR, 'get_aod', string1, source, revision, revdate)
-      end select
+      endif
 
       ! Determine how many levels the model has. This leaves the istatus of the interpolation
       ! that ran off the top of the model behind, so zero it before track_status(), which reads
       ! istatus before it writes it.
       call determine_model_levels(location, state_handle, ens_size, MAX_MODEL_LEVELS, &
-                                  model_levels, istatus)
+                                  get_tracer_qty(1), model_levels, istatus)
       istatus(:) = 0
 
       allocate(level_heights(ens_size, model_levels), rho(ens_size, model_levels), &
-               growth_factor(ens_size, model_levels), extinctions(ens_size, model_levels))
+               rh(ens_size, model_levels), extinctions(ens_size, model_levels))
       level_heights(:, :) = MISSING_R8
       rho(:, :) = MISSING_R8
-      growth_factor(:, :) = 1.0_r8
+      rh(:, :) = 0.0_r8
       extinctions(:, :) = 0.0_r8
 
       ! Get the geopotential height of each model level
@@ -417,47 +715,45 @@ contains
          if (return_now) return
       end do
 
-      ! Get the hygroscopic growth of the particles, but only if the optical properties are
-      ! resolved over it. A table without a growth factor axis keeps the old, dry behaviour.
-      if (optics_are_hygroscopic()) then
+      ! The relative humidity, but only if some optics of the recipe grow with it
+      if (optics_need_humidity()) then
          do current_level = 1, model_levels
             call make_location_vertislevel(location, vert_location, real(current_level - 1, r8))
-            call get_expected_growth_factor(state_handle, ens_size, vert_location, &
-                                            growth_factor(:, current_level), this_istatus)
+            call get_expected_relative_humidity(state_handle, ens_size, vert_location, &
+                                                rh(:, current_level), this_istatus)
             call track_status(ens_size, this_istatus, aod, istatus, return_now)
             if (return_now) return
          end do
       endif
 
-      ! Build the extinction profile, one aerosol bin at a time
-      do bin = 1, N_GOCART_BINS
-         if (.not. bin_in_species(GOCART_BIN_QTYS(bin), aod_species)) cycle
-
-         call get_bin_optics(wavelength, GOCART_BIN_QTYS(bin), props)
+      ! Build the extinction profile, one tracer at a time
+      do itracer = 1, get_num_tracers()
+         if (.not. tracer_in_group(itracer, group)) cycle
 
          do current_level = 1, model_levels
-            ! Get the mixing ratio of this bin
+            ! Get the mixing ratio of this tracer
             call make_location_vertislevel(location, vert_location, real(current_level - 1, r8))
-            call interpolate(state_handle, ens_size, vert_location, GOCART_BIN_QTYS(bin), &
+            call interpolate(state_handle, ens_size, vert_location, get_tracer_qty(itracer), &
                              concentration, this_istatus)
             call track_status(ens_size, this_istatus, aod, istatus, return_now)
             if (return_now) return
 
             ! Multiply with density to get a concentration, ug/kg -> kg/m^3, which is what the
-            ! mass extinction efficiencies of the table expect
+            ! efficiencies expect
             concentration = concentration * rho(:, current_level) * 1.0e-9_r8
 
-            call bin_ext_eff(props, growth_factor(:, current_level), ext_eff)
-            ext = concentration * ext_eff ! m^2/kg * kg/m^3 -> 1/m
-
-            ! Attribute this bin's extinction to the requested size mode. The fine and the
+            ! Attribute this tracer's extinction to the requested size mode. The fine and the
             ! coarse mode stay exactly additive by taking the coarse part as the remainder.
-            if (aod_mode /= AOD_MODE_TOTAL) then
-               call bin_fine_fraction(props, growth_factor(:, current_level), fine_fraction)
+            if (aod_mode == AOD_MODE_TOTAL) then
+               call get_tracer_optics(wavelength, itracer, rh(:, current_level), ext_eff)
+               ext = concentration * ext_eff ! m^2/kg * kg/m^3 -> 1/m
+            else
+               call get_tracer_optics(wavelength, itracer, rh(:, current_level), ext_eff, &
+                                      fine_eff = fine_eff)
                if (aod_mode == AOD_MODE_FINE) then
-                  ext = fine_fraction * ext
+                  ext = concentration * fine_eff
                else
-                  ext = ext - fine_fraction * ext
+                  ext = concentration * ext_eff - concentration * fine_eff
                endif
             endif
 
@@ -475,47 +771,24 @@ contains
       end do
       where (istatus /= 0) aod = MISSING_R8
 
-      if (debug) write(*, *) 'AOD: ', aod
+      if (debug) write(*, *) 'AOD (', trim(group), '): ', aod
    end subroutine get_aod
 
-   ! Whether the aerosol bin of quantity `qty` belongs to `aod_species`
-   pure logical function bin_in_species(qty, aod_species)
-      integer, intent(in) :: qty
-      integer, intent(in) :: aod_species
-
-      select case (aod_species)
-      case (AOD_SPECIES_DUST)
-         select case (qty)
-         case (QTY_GC_DUST_BIN1, QTY_GC_DUST_BIN2, QTY_GC_DUST_BIN3, QTY_GC_DUST_BIN4, QTY_GC_DUST_BIN5)
-            bin_in_species = .true.
-         case default
-            bin_in_species = .false.
-         end select
-      case (AOD_SPECIES_SEAS)
-         select case (qty)
-         case (QTY_GC_SEAS_BIN1, QTY_GC_SEAS_BIN2, QTY_GC_SEAS_BIN3, QTY_GC_SEAS_BIN4)
-            bin_in_species = .true.
-         case default
-            bin_in_species = .false.
-         end select
-      case default
-         bin_in_species = .true.
-      end select
-   end function bin_in_species
-
    ! Finds out how many vertical levels the model has
-   ! This is done by calling interpolate() with VERTISLEVEL locations until it errors out.
+   ! This is done by calling interpolate() for quantity `qty` (a 3D field on mass levels) with
+   ! VERTISLEVEL locations until it errors out.
    ! If the level count exceeds `max_levels`, that is the returned value.
    ! Inspiration: https://docs.dart.ucar.edu/en/latest/guide/forward_operator.html#summing-or-integrating-a-column-value
    ! istatus values:
    ! 0: No error
    ! 999: Max levels reached without finding model top
    ! The rest of the values are passed from the interpolate() call
-   subroutine determine_model_levels(location, state_handle, ens_size, max_levels, levels_found, istatus)
+   subroutine determine_model_levels(location, state_handle, ens_size, max_levels, qty, levels_found, istatus)
       type(location_type), intent(in) :: location
       type(ensemble_type), intent(in) :: state_handle
       integer, intent(in) :: ens_size
       integer, intent(in) :: max_levels
+      integer, intent(in) :: qty
       integer, intent(out) :: levels_found
       integer, intent(out) :: istatus(ens_size)
 
@@ -529,7 +802,7 @@ contains
 
       do level = 0, max_levels - 1
          call make_location_vertislevel(location, vert_location, real(level, r8))
-         call interpolate(state_handle, ens_size, vert_location, QTY_GC_DUST_BIN1, interp_val, istatus)
+         call interpolate(state_handle, ens_size, vert_location, qty, interp_val, istatus)
 
          if (all(istatus == 0)) then
             ! Valid interpolation at this level
