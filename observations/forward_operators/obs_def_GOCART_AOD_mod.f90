@@ -691,6 +691,10 @@ contains
       ! Determine how many levels the model has. This leaves the istatus of the interpolation
       ! that ran off the top of the model behind, so zero it before track_status(), which reads
       ! istatus before it writes it.
+      ! Model levels are VERTISLEVEL 1, 2, ..., the mass levels of the model, bottom up: the
+      ! column is integrated from the lowest mass level up, like the python operator does.
+      ! VERTISLEVEL 0 is not a model level (in WRF it lands below the lowest mass level, half
+      ! way to the ground, and used to add a spurious layer there).
       call determine_model_levels(location, state_handle, ens_size, MAX_MODEL_LEVELS, &
                                   get_tracer_qty(1), model_levels, istatus)
       istatus(:) = 0
@@ -708,7 +712,7 @@ contains
 
       ! Get model density for all levels
       do current_level = 1, model_levels
-         call make_location_vertislevel(location, vert_location, real(current_level - 1, r8))
+         call make_location_vertislevel(location, vert_location, real(current_level, r8))
          call interpolate(state_handle, ens_size, vert_location, QTY_DENSITY, &
                           rho(:, current_level), this_istatus)
          call track_status(ens_size, this_istatus, aod, istatus, return_now)
@@ -718,7 +722,7 @@ contains
       ! The relative humidity, but only if some optics of the recipe grow with it
       if (optics_need_humidity()) then
          do current_level = 1, model_levels
-            call make_location_vertislevel(location, vert_location, real(current_level - 1, r8))
+            call make_location_vertislevel(location, vert_location, real(current_level, r8))
             call get_expected_relative_humidity(state_handle, ens_size, vert_location, &
                                                 rh(:, current_level), this_istatus)
             call track_status(ens_size, this_istatus, aod, istatus, return_now)
@@ -732,7 +736,7 @@ contains
 
          do current_level = 1, model_levels
             ! Get the mixing ratio of this tracer
-            call make_location_vertislevel(location, vert_location, real(current_level - 1, r8))
+            call make_location_vertislevel(location, vert_location, real(current_level, r8))
             call interpolate(state_handle, ens_size, vert_location, get_tracer_qty(itracer), &
                              concentration, this_istatus)
             call track_status(ens_size, this_istatus, aod, istatus, return_now)
@@ -776,7 +780,9 @@ contains
 
    ! Finds out how many vertical levels the model has
    ! This is done by calling interpolate() for quantity `qty` (a 3D field on mass levels) with
-   ! VERTISLEVEL locations until it errors out.
+   ! VERTISLEVEL locations 1, 2, ... until it errors out. WRF's model_mod interpolates between
+   ! level k and k + 1 and so rejects its top mass level: that one is left out of the column
+   ! (at ~20 km it holds next to no aerosol).
    ! If the level count exceeds `max_levels`, that is the returned value.
    ! Inspiration: https://docs.dart.ucar.edu/en/latest/guide/forward_operator.html#summing-or-integrating-a-column-value
    ! istatus values:
@@ -800,7 +806,7 @@ contains
       levels_found = 0
       has_error = .false.
 
-      do level = 0, max_levels - 1
+      do level = 1, max_levels
          call make_location_vertislevel(location, vert_location, real(level, r8))
          call interpolate(state_handle, ens_size, vert_location, qty, interp_val, istatus)
 
@@ -846,7 +852,7 @@ contains
       real(r8), dimension(ens_size) :: interp_val
 
       do current_level = 1, model_levels
-         call make_location_vertislevel(location, vert_location, real(current_level - 1, r8))
+         call make_location_vertislevel(location, vert_location, real(current_level, r8))
          call interpolate(state_handle, ens_size, vert_location, QTY_GEOPOTENTIAL_HEIGHT, interp_val, istatus)
 
          if (any(istatus /= 0)) then
